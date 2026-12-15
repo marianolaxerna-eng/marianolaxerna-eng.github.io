@@ -3,146 +3,151 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#14112b">
+<meta name="theme-color" content="#c4b1ff">
 <meta name="description" content="Juego de voz al revés: grabá una frase, el otro la imita al revés y se escucha si sale.">
 <title>Al Revés</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --fondo: #14112b; --caja: #221d45; --tinta: #f4f1ff; --suave: #b3acd9; --a: #ffcf4a; --b: #5fd3c6; --rojo: #ff5d73; }
+  :root { --arriba: #c4b1ff; --abajo: #d6ff3f; --tinta1: #1d1340; --tinta2: #1f2a00; --boton: #1d1340; --aro: #ffffff; --enboton: #d6ff3f; --rec: #ff4d6d; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { min-height: 100%; background: var(--fondo); color: var(--tinta); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { display: flex; flex-direction: column; min-height: 100dvh; padding: calc(16px + env(safe-area-inset-top, 0)) 20px calc(20px + env(safe-area-inset-bottom, 0)); max-width: 520px; margin: 0 auto; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
-  .marcador { display: flex; gap: 8px; }
-  .marcador span { background: var(--caja); padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
-  .marcador .ja { color: var(--a); } .marcador .jb { color: var(--b); }
-  .logo { font-weight: 800; font-size: 18px; }
-  .logo span { display: inline-block; transform: scaleX(-1); }
-  main { flex: 1; display: flex; flex-direction: column; gap: 16px; }
-  section[hidden] { display: none; }
-  section { display: flex; flex-direction: column; gap: 16px; flex: 1; }
-  .paso { font-size: 15px; font-weight: 600; color: var(--suave); }
-  h1 { font-size: clamp(30px, 8vw, 40px); line-height: 1.1; }
-  h2 { font-size: 26px; line-height: 1.15; }
-  .quien-a { color: var(--a); } .quien-b { color: var(--b); }
-  p { color: var(--suave); font-size: 17px; line-height: 1.45; }
-  ol { color: var(--suave); font-size: 17px; line-height: 1.5; padding-left: 22px; display: grid; gap: 6px; }
-  ol b { color: var(--tinta); }
-  .nombres { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .nombres label { display: grid; gap: 6px; font-size: 14px; color: var(--suave); }
-  input { font: inherit; font-size: 17px; color: var(--tinta); background: var(--caja); border: 2px solid transparent; border-radius: 12px; padding: 12px; width: 100%; }
-  input:focus { outline: none; border-color: var(--suave); }
-  .onda { background: var(--caja); border-radius: 16px; height: 110px; width: 100%; display: block; }
-  .grabar { align-self: center; width: 132px; height: 132px; border-radius: 50%; border: 0; background: var(--rojo); color: #fff; font: inherit; font-weight: 800; font-size: 17px; cursor: pointer; display: grid; place-items: center; box-shadow: 0 0 0 0 rgba(255,93,115,.5); transition: transform .1s; }
-  .grabar:active { transform: scale(.96); }
-  .grabar.activo { animation: latido 1s infinite; background: #d93a52; }
-  @keyframes latido { 0% { box-shadow: 0 0 0 0 rgba(255,93,115,.55); } 100% { box-shadow: 0 0 0 26px rgba(255,93,115,0); } }
-  .tiempo { text-align: center; font-variant-numeric: tabular-nums; color: var(--suave); font-size: 15px; min-height: 1.4em; }
-  .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  button.btn { font: inherit; font-weight: 700; font-size: 16px; border-radius: 999px; padding: 14px 16px; border: 2px solid var(--suave); background: transparent; color: var(--tinta); cursor: pointer; min-height: 52px; }
-  button.btn:disabled { opacity: .35; cursor: default; }
-  button.principal { background: var(--a); border-color: var(--a); color: #2a1d00; }
-  button.principal.b { background: var(--b); border-color: var(--b); color: #06302b; }
-  button.reproducir::before { content: "▶ "; }
-  button.reproducir.reves::before { content: "◀ "; }
-  button.sonando { background: var(--tinta); color: var(--fondo); border-color: var(--tinta); }
-  .empuje { margin-top: auto; display: grid; gap: 10px; }
-  .tarjeta { background: var(--caja); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
-  .tarjeta h3 { font-size: 15px; color: var(--suave); font-weight: 600; }
-  .aviso { color: var(--rojo); font-size: 15px; }
-  .pase { text-align: center; justify-content: center; align-items: center; }
-  .pase .grande { font-size: 64px; }
+  html, body { height: 100%; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; background: var(--abajo); }
+  [hidden] { display: none !important; }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+
+  /* Cada pantalla: mitad de arriba (normal) y mitad de abajo (al revés), con el botón en la costura. */
+  .pantalla { position: fixed; inset: 0; display: grid; grid-template-rows: 1fr 1fr; }
+  .arriba, .abajo { position: relative; display: flex; flex-direction: column; padding: 0 26px; overflow: hidden; }
+  .arriba { background: var(--arriba); color: var(--tinta1); padding-top: calc(22px + env(safe-area-inset-top, 0)); padding-bottom: 92px; }
+  .abajo { background: var(--abajo); color: var(--tinta2); padding-top: 92px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0)); justify-content: flex-end; }
+
+  .gigante { font-weight: 900; font-size: clamp(56px, 19vw, 84px); line-height: .9; letter-spacing: -.04em; }
+  .gigante.dado { transform: scale(-1, -1); text-align: right; }
+  h2 { font-weight: 900; font-size: clamp(34px, 11vw, 48px); line-height: .95; letter-spacing: -.03em; }
+  .chico { font-weight: 600; font-size: 17px; line-height: 1.35; margin-top: 10px; opacity: .8; }
+  .marcador { position: absolute; top: calc(18px + env(safe-area-inset-top, 0)); right: 18px; display: flex; gap: 6px; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .marcador span { background: rgba(29,19,64,.1); padding: 6px 10px; border-radius: 999px; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arriba .conMarcador { margin-top: 40px; }
+
+  /* Nombres editables, sin cajas */
+  .vs { display: flex; align-items: baseline; gap: 8px; margin-top: 14px; font-weight: 700; font-size: 18px; }
+  .vs input { font: inherit; color: var(--tinta1); background: transparent; border: 0; border-bottom: 2px solid rgba(29,19,64,.35); width: 7.5em; padding: 2px 0; border-radius: 0; }
+  .vs input:focus { outline: none; border-color: var(--tinta1); }
+  .vs input::placeholder { color: rgba(29,19,64,.45); }
+
+  /* El botón grande de la costura */
+  .centro { position: absolute; left: 50%; top: 50%; width: 156px; height: 156px; margin: -78px 0 0 -78px; border-radius: 50%; background: var(--boton); border: 10px solid var(--aro); color: var(--enboton); display: grid; place-items: center; z-index: 2; transition: transform .1s; }
+  .centro:active { transform: scale(.95); }
+  .centro:disabled { opacity: .5; }
+  .centro svg { width: 54px; height: 54px; fill: currentColor; }
+  .centro.grabando { background: var(--rec); color: #fff; animation: latido 1s infinite; }
+  .centro.sonando { background: var(--enboton); color: var(--boton); }
+  @keyframes latido { 0% { box-shadow: 0 0 0 0 rgba(255,77,109,.6); } 100% { box-shadow: 0 0 0 28px rgba(255,77,109,0); } }
+  .etiqueta { position: absolute; left: 0; right: 0; top: calc(50% + 86px); text-align: center; font-weight: 800; font-size: 15px; color: var(--tinta2); z-index: 2; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+  /* Pastillas chicas */
+  .pastillas { display: flex; gap: 10px; flex-wrap: wrap; }
+  .pastilla { font-weight: 800; font-size: 17px; padding: 14px 20px; border-radius: 999px; border: 2.5px solid currentColor; min-height: 52px; }
+  .pastilla.llena { background: var(--tinta2); color: var(--abajo); border-color: var(--tinta2); }
+  .arriba .pastilla.llena { background: var(--tinta1); color: var(--arriba); border-color: var(--tinta1); }
+  .pastilla.ancha { flex: 1; }
+  .pastilla:disabled { opacity: .35; }
+  .pastilla.sonando { background: var(--tinta1); color: var(--arriba); }
+  .abajo .pastilla.sonando { background: var(--tinta2); color: var(--abajo); }
+  .arriba .pastillas { margin-top: 16px; }
+
+  .onda { width: 100%; height: 64px; display: block; margin-bottom: 14px; }
+  .aviso { font-weight: 700; font-size: 15px; line-height: 1.35; color: #8a0021; margin-bottom: 10px; }
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">Al <span>Revés</span></div>
-  <div class="marcador" id="marcador" hidden><span class="ja" id="ptsA">A 0</span><span class="jb" id="ptsB">B 0</span></div>
-</header>
 
-<main>
-  <!-- Inicio -->
-  <section id="s-inicio">
-    <h1>Hablá al revés</h1>
-    <ol>
-      <li><b>Uno graba una frase</b> corta.</li>
-      <li>El otro la <b>escucha al revés</b> y trata de <b>imitar ese sonido</b>.</li>
-      <li>La imitación se <b>da vuelta</b>: si salió bien, ¡se entiende la frase original!</li>
-    </ol>
-    <div class="nombres">
-      <label>Jugador 1<input id="nomA" maxlength="14" placeholder="Jugador 1" autocomplete="off"></label>
-      <label>Jugador 2<input id="nomB" maxlength="14" placeholder="Jugador 2" autocomplete="off"></label>
-    </div>
+<!-- Inicio -->
+<section class="pantalla" id="s-inicio">
+  <div class="arriba">
+    <div class="gigante">Al<br>revés</div>
+    <div class="vs"><input id="nomA" maxlength="12" placeholder="Jugador 1" autocomplete="off" aria-label="Jugador 1"><span>vs.</span><input id="nomB" maxlength="12" placeholder="Jugador 2" autocomplete="off" aria-label="Jugador 2"></div>
+  </div>
+  <button class="centro" id="empezar" aria-label="Empezar"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+  <div class="abajo">
     <p class="aviso" id="avisoMic" hidden></p>
-    <div class="empuje"><button class="btn principal" id="empezar">Empezar</button></div>
-  </section>
+    <div class="gigante dado" aria-hidden="true">Al<br>revés</div>
+  </div>
+</section>
 
-  <!-- Paso 1: grabar la frase -->
-  <section id="s-frase" hidden>
-    <p class="paso">Paso 1 de 3</p>
-    <h2><span class="nomA quien-a"></span>, grabá una frase</h2>
-    <p>Algo corto, de 2 a 5 palabras. Que el otro no escuche.</p>
+<!-- Paso 1: A graba la frase -->
+<section class="pantalla" id="s-frase" hidden>
+  <div class="arriba">
+    <div class="marcador"></div>
+    <h2 class="conMarcador"><span class="nomA"></span>,<br>decí algo</h2>
+    <p class="chico">Una frase corta. Que no escuche <span class="nomB"></span>.</p>
+  </div>
+  <button class="centro" id="grabarFrase" aria-label="Grabar"></button>
+  <div class="etiqueta" id="tiempoFrase"></div>
+  <div class="abajo">
     <canvas class="onda" id="ondaFrase"></canvas>
-    <button class="grabar" id="grabarFrase">Grabar</button>
-    <div class="tiempo" id="tiempoFrase"></div>
-    <div class="fila">
-      <button class="btn reproducir" id="oirFrase" disabled>Normal</button>
-      <button class="btn reproducir reves" id="oirFraseReves" disabled>Al revés</button>
+    <div class="pastillas">
+      <button class="pastilla ancha" id="oirFraseReves" disabled>◀ Al revés</button>
+      <button class="pastilla ancha llena" id="listoFrase" disabled>Listo</button>
     </div>
-    <div class="empuje"><button class="btn principal" id="listoFrase" disabled>Listo</button></div>
-  </section>
+  </div>
+</section>
 
-  <!-- Pase -->
-  <section id="s-pase" class="pase" hidden>
-    <div class="grande">📱➡️</div>
-    <h2>Pasale el celu a <span class="nomB quien-b"></span></h2>
-    <p>Va a escuchar la frase al revés.</p>
-    <button class="btn principal b" id="recibi">Lo tengo</button>
-  </section>
+<!-- Pase -->
+<section class="pantalla" id="s-pase" hidden>
+  <div class="arriba">
+    <div class="marcador"></div>
+    <h2 class="conMarcador">Pasale el celu a <span class="nomB"></span></h2>
+  </div>
+  <button class="centro" id="recibi" aria-label="Lo tengo"><svg viewBox="0 0 24 24"><path d="M12 4l-1.4 1.4 5.6 5.6H4v2h12.2l-5.6 5.6L12 20l8-8z"/></svg></button>
+  <div class="abajo"><div class="gigante dado" style="font-size:clamp(40px,13vw,60px)" aria-hidden="true">Tu<br>turno</div></div>
+</section>
 
-  <!-- Paso 2: imitar -->
-  <section id="s-imitar" hidden>
-    <p class="paso">Paso 2 de 3</p>
-    <h2><span class="nomB quien-b"></span>, imitá esto</h2>
-    <p>Escuchalo las veces que quieras y grabá el mismo sonido, lo más parecido posible.</p>
-    <canvas class="onda" id="ondaPista"></canvas>
-    <button class="btn reproducir reves" id="oirPista">Escuchar al revés</button>
+<!-- Paso 2: B imita -->
+<section class="pantalla" id="s-imitar" hidden>
+  <div class="arriba">
+    <div class="marcador"></div>
+    <h2 class="conMarcador"><span class="nomB"></span>,<br>imitá esto</h2>
+    <div class="pastillas"><button class="pastilla llena" id="oirPista">◀ Escuchar</button></div>
+  </div>
+  <button class="centro" id="grabarIntento" aria-label="Grabar"></button>
+  <div class="etiqueta" id="tiempoIntento"></div>
+  <div class="abajo">
     <canvas class="onda" id="ondaIntento"></canvas>
-    <button class="grabar" id="grabarIntento" style="background:var(--b);color:#06302b">Grabar</button>
-    <div class="tiempo" id="tiempoIntento"></div>
-    <button class="btn reproducir" id="oirIntento" disabled>Escuchar mi intento</button>
-    <div class="empuje"><button class="btn principal b" id="darVuelta" disabled>Dar vuelta</button></div>
-  </section>
+    <div class="pastillas">
+      <button class="pastilla ancha" id="oirIntento" disabled>▶ Mi intento</button>
+      <button class="pastilla ancha llena" id="darVuelta" disabled>Dar vuelta</button>
+    </div>
+  </div>
+</section>
 
-  <!-- Paso 3: resultado -->
-  <section id="s-resultado" hidden>
-    <p class="paso">Paso 3 de 3</p>
-    <h2>¿Se entiende?</h2>
-    <div class="tarjeta">
-      <h3>Intento de <span class="nomB quien-b"></span>, dado vuelta</h3>
-      <canvas class="onda" id="ondaFinal"></canvas>
-      <button class="btn principal b reproducir reves" id="oirFinal">Escuchar</button>
+<!-- Paso 3: resultado -->
+<section class="pantalla" id="s-resultado" hidden>
+  <div class="arriba">
+    <div class="marcador"></div>
+    <h2 class="conMarcador">¿Se entiende?</h2>
+    <div class="pastillas"><button class="pastilla" id="oirOriginal">▶ Original de <span class="nomA"></span></button></div>
+  </div>
+  <button class="centro" id="oirFinal" aria-label="Escuchar el intento dado vuelta"><svg viewBox="0 0 24 24"><path d="M16 5v14L5 12z"/></svg></button>
+  <div class="etiqueta">dado vuelta</div>
+  <div class="abajo">
+    <div class="pastillas" style="margin-bottom:10px">
+      <button class="pastilla ancha" id="noSalio">No salió</button>
+      <button class="pastilla ancha llena" id="salio">¡Salió! +1</button>
     </div>
-    <div class="tarjeta">
-      <h3>Frase original de <span class="nomA quien-a"></span></h3>
-      <button class="btn reproducir" id="oirOriginal">Escuchar</button>
-    </div>
-    <div class="empuje">
-      <div class="fila">
-        <button class="btn" id="noSalio">No salió</button>
-        <button class="btn principal" id="salio">¡Salió! +1</button>
-      </div>
-      <button class="btn" id="repetir">Grabar el intento de nuevo</button>
-    </div>
-  </section>
-</main>
+    <div class="pastillas"><button class="pastilla ancha" id="repetir" style="border-width:0;padding:8px;min-height:40px">↺ Intentar de nuevo</button></div>
+  </div>
+</section>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const MAX_SEG = 8;
+const ICONOS = {
+  grabar: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg>',
+  parar: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+};
 
 // ---------- Audio ----------
 let ac = null, flujo = null, fuente = null;
@@ -151,7 +156,9 @@ const audio = () => ac || (ac = new (window.AudioContext || window.webkitAudioCo
 async function abrirMic() {
   audio(); if (ac.state === "suspended") await ac.resume();
   if (flujo) return;
-  flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error("sin api"), { name: "SinApi" });
+  try { flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { if (e.name === "NotAllowedError" || e.name === "SecurityError") throw e; flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); }   // con opciones simples, por si el celular no acepta las otras
   fuente = ac.createMediaStreamSource(flujo);
 }
 
@@ -218,95 +225,96 @@ function parar() {
 // Tocar el mismo botón mientras suena lo frena.
 function alternar(muestras, boton, lienzo) { if (sonando && sonando.boton === boton) parar(); else reproducir(muestras, boton, lienzo); }
 
-// ---------- Dibujo de la onda ----------
-function dibujarOnda(lienzo, muestras, avance, color) {
+// ---------- Onda ----------
+const TINTA2 = "#1f2a00";
+function dibujarOnda(lienzo, muestras, avance) {
   const dpr = Math.min(devicePixelRatio || 1, 2), w = lienzo.clientWidth, h = lienzo.clientHeight;
+  if (!w) return;
   if (lienzo.width !== w * dpr) { lienzo.width = w * dpr; lienzo.height = h * dpr; }
   const g = lienzo.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  color = color || lienzo.dataset.color || "#f4f1ff";
-  if (!muestras || !muestras.length) {
-    g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(12, h / 2 - 1, w - 24, 2); return;
-  }
-  const barras = Math.floor((w - 24) / 4), paso = Math.max(1, Math.floor(muestras.length / barras));
+  g.fillStyle = TINTA2;
+  if (!muestras || !muestras.length) { g.globalAlpha = .25; g.fillRect(0, h / 2 - 1.5, w, 3); g.globalAlpha = 1; return; }
+  const barras = Math.floor(w / 6), paso = Math.max(1, Math.floor(muestras.length / barras));
   let max = 0.001; const alt = [];
   for (let i = 0; i < barras; i++) { let s = 0; for (let j = i * paso; j < (i + 1) * paso && j < muestras.length; j++) s = Math.max(s, Math.abs(muestras[j])); alt.push(s); max = Math.max(max, s); }
   alt.forEach((s, i) => {
-    const x = 12 + i * 4, a = Math.max(2, (s / max) * (h - 24));
-    g.fillStyle = avance != null && i / barras <= avance ? color : avance != null ? "rgba(255,255,255,.3)" : color;
-    g.fillRect(x, h / 2 - a / 2, 2.5, a);
+    const a = Math.max(4, (s / max) * h);
+    g.globalAlpha = avance != null && i / barras > avance ? .3 : 1;
+    g.fillRect(i * 6, h / 2 - a / 2, 4, a);
   });
+  g.globalAlpha = 1;
 }
 
-// ---------- Estado del juego ----------
+// ---------- Juego ----------
 let nombres = ["Jugador 1", "Jugador 2"], puntos = [0, 0], turno = 0;   // turno: quién graba la frase
 let frase = null, intento = null;
 const quienA = () => nombres[turno], quienB = () => nombres[1 - turno];
+const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function mostrar(id) {
   parar();
-  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== id);
+  document.querySelectorAll(".pantalla").forEach(s => s.hidden = s.id !== id);
   document.querySelectorAll(".nomA").forEach(e => e.textContent = quienA());
   document.querySelectorAll(".nomB").forEach(e => e.textContent = quienB());
-  scrollTo(0, 0);
+  document.querySelectorAll(".marcador").forEach(m => m.innerHTML = `<span>${esc(nombres[0])} ${puntos[0]}</span><span>${esc(nombres[1])} ${puntos[1]}</span>`);
   requestAnimationFrame(redibujar);
 }
-function redibujar() {
-  {
-    dibujarOnda($("ondaFrase"), frase, null, "#ffcf4a");
-    dibujarOnda($("ondaPista"), frase && alReves(frase), null, "#ffcf4a");
-    dibujarOnda($("ondaIntento"), intento, null, "#5fd3c6");
-    dibujarOnda($("ondaFinal"), intento && alReves(intento), null, "#5fd3c6");
-  }
-}
-["ondaFrase", "ondaPista"].forEach(id => $(id).dataset.color = "#ffcf4a");
-["ondaIntento", "ondaFinal"].forEach(id => $(id).dataset.color = "#5fd3c6");
-
-function marcador() {
-  $("marcador").hidden = false;
-  $("ptsA").textContent = nombres[0] + " " + puntos[0];
-  $("ptsB").textContent = nombres[1] + " " + puntos[1];
-}
+function redibujar() { dibujarOnda($("ondaFrase"), frase); dibujarOnda($("ondaIntento"), intento); }
 
 // Botón de grabar: tocar para empezar, tocar para cortar.
-function botonGrabar(boton, tiempo, lienzo, color, listo) {
+function botonGrabar(boton, tiempo, lienzo, listo) {
+  boton.innerHTML = ICONOS.grabar;
   boton.onclick = async () => {
     if (grabacion) return terminarGrabacion();
     parar();
-    try { await abrirMic(); } catch (e) { tiempo.textContent = "Sin permiso de micrófono"; return; }
-    boton.classList.add("activo"); boton.textContent = "Cortar";
+    try { await abrirMic(); } catch (e) { tiempo.textContent = "Sin micrófono (" + (e.name || "error") + ")"; return; }
+    boton.classList.add("grabando"); boton.innerHTML = ICONOS.parar; boton.setAttribute("aria-label", "Cortar");
     empezarGrabacion(m => {
-      boton.classList.remove("activo"); boton.textContent = "Grabar de nuevo";
+      boton.classList.remove("grabando"); boton.innerHTML = ICONOS.grabar; boton.setAttribute("aria-label", "Grabar de nuevo");
       const corto = m.length < ac.sampleRate * 0.3;
-      tiempo.textContent = corto ? "No se escuchó nada, probá de nuevo" : (m.length / ac.sampleRate).toFixed(1) + " s";
+      tiempo.textContent = corto ? "No se escuchó nada" : (m.length / ac.sampleRate).toFixed(1).replace(".", ",") + " s · tocá para regrabar";
       listo(corto ? null : m);
     }, (t, trozos) => {
-      tiempo.textContent = t.toFixed(1) + " s de " + MAX_SEG;
-      const ult = trozos.slice(-60), m = new Float32Array(ult.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of ult) { m.set(x, i); i += x.length; }
-      dibujarOnda(lienzo, m, null, color);
+      tiempo.textContent = t.toFixed(1).replace(".", ",") + " s";
+      const ult = trozos.slice(-50), m = new Float32Array(ult.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of ult) { m.set(x, i); i += x.length; }
+      dibujarOnda(lienzo, m);
     });
   };
+}
+
+// Dice por qué no anda el micrófono, con el nombre técnico al final para poder ayudar.
+function motivoMic(e) {
+  const n = (e && e.name) || "Error";
+  const textos = {
+    NotAllowedError: "El micrófono está bloqueado. Tocá el ícono a la izquierda de la dirección → Permisos → Micrófono → Permitir.",
+    SecurityError: "El navegador no deja usar el micrófono en esta página. Abrila en Chrome con https://",
+    NotFoundError: "No se encontró ningún micrófono.",
+    NotReadableError: "Otra app está usando el micrófono. Cerrala y probá de nuevo.",
+    AbortError: "El micrófono no arrancó. Cerrá otras apps que lo usen y probá de nuevo.",
+    SinApi: "Este navegador no puede usar el micrófono. Abrí la página en Chrome.",
+  };
+  return (textos[n] || "No se pudo abrir el micrófono.") + " (" + n + ")";
 }
 
 // Inicio
 $("empezar").onclick = async () => {
   nombres = [$("nomA").value.trim() || "Jugador 1", $("nomB").value.trim() || "Jugador 2"];
   try { await abrirMic(); }
-  catch (e) { const a = $("avisoMic"); a.hidden = false; a.textContent = "Hace falta permiso para usar el micrófono. Activalo en la configuración del navegador y probá de nuevo."; return; }
-  marcador(); nuevaRonda();
+  catch (e) { const a = $("avisoMic"); a.hidden = false; a.textContent = motivoMic(e); return; }
+  nuevaRonda();
 };
 function nuevaRonda() {
   frase = null; intento = null;
-  $("oirFrase").disabled = $("oirFraseReves").disabled = $("listoFrase").disabled = true;
-  $("grabarFrase").textContent = "Grabar"; $("tiempoFrase").textContent = "";
+  $("oirFraseReves").disabled = $("listoFrase").disabled = true;
+  $("tiempoFrase").textContent = "tocá para grabar";
   mostrar("s-frase");
 }
 
 // Paso 1
-botonGrabar($("grabarFrase"), $("tiempoFrase"), $("ondaFrase"), "#ffcf4a", m => {
-  frase = m; dibujarOnda($("ondaFrase"), frase, null, "#ffcf4a");
-  $("oirFrase").disabled = $("oirFraseReves").disabled = $("listoFrase").disabled = !m;
+botonGrabar($("grabarFrase"), $("tiempoFrase"), $("ondaFrase"), m => {
+  frase = m; dibujarOnda($("ondaFrase"), frase);
+  $("oirFraseReves").disabled = $("listoFrase").disabled = !m;
 });
-$("oirFrase").onclick = () => alternar(frase, $("oirFrase"), $("ondaFrase"));
 $("oirFraseReves").onclick = () => alternar(alReves(frase), $("oirFraseReves"), $("ondaFrase"));
 $("listoFrase").onclick = () => mostrar("s-pase");
 $("recibi").onclick = () => empezarImitacion();
@@ -315,25 +323,22 @@ $("recibi").onclick = () => empezarImitacion();
 function empezarImitacion() {
   intento = null;
   $("oirIntento").disabled = $("darVuelta").disabled = true;
-  $("grabarIntento").textContent = "Grabar"; $("tiempoIntento").textContent = "";
+  $("tiempoIntento").textContent = "escuchá y grabá";
   mostrar("s-imitar");
 }
-$("oirPista").onclick = () => alternar(alReves(frase), $("oirPista"), $("ondaPista"));
-botonGrabar($("grabarIntento"), $("tiempoIntento"), $("ondaIntento"), "#5fd3c6", m => {
-  intento = m; dibujarOnda($("ondaIntento"), intento, null, "#5fd3c6");
+$("oirPista").onclick = () => alternar(alReves(frase), $("oirPista"), null);
+botonGrabar($("grabarIntento"), $("tiempoIntento"), $("ondaIntento"), m => {
+  intento = m; dibujarOnda($("ondaIntento"), intento);
   $("oirIntento").disabled = $("darVuelta").disabled = !m;
 });
 $("oirIntento").onclick = () => alternar(intento, $("oirIntento"), $("ondaIntento"));
-$("darVuelta").onclick = () => { mostrar("s-resultado"); setTimeout(() => reproducir(alReves(intento), $("oirFinal"), $("ondaFinal")), 300); };
+$("darVuelta").onclick = () => { mostrar("s-resultado"); setTimeout(() => reproducir(alReves(intento), $("oirFinal"), null), 300); };
 
 // Paso 3
-$("oirFinal").onclick = () => alternar(alReves(intento), $("oirFinal"), $("ondaFinal"));
+$("oirFinal").onclick = () => alternar(alReves(intento), $("oirFinal"), null);
 $("oirOriginal").onclick = () => alternar(frase, $("oirOriginal"), null);
 $("repetir").onclick = () => empezarImitacion();
-function siguiente(gano) {
-  if (gano) puntos[1 - turno]++;
-  turno = 1 - turno; marcador(); nuevaRonda();
-}
+function siguiente(gano) { if (gano) puntos[1 - turno]++; turno = 1 - turno; nuevaRonda(); }
 $("salio").onclick = () => siguiente(true);
 $("noSalio").onclick = () => siguiente(false);
 
