@@ -21,7 +21,7 @@
   .logo { font-weight: 800; font-size: 18px; }
   .logo span { display: inline-block; transform: scaleX(-1); }
   main { flex: 1; display: flex; flex-direction: column; gap: 16px; }
-  section[hidden] { display: none; }
+  section[hidden], [hidden] { display: none !important; }
   section { display: flex; flex-direction: column; gap: 16px; flex: 1; }
   .paso { font-size: 15px; font-weight: 600; color: var(--suave); }
   h1 { font-size: clamp(30px, 8vw, 40px); line-height: 1.1; }
@@ -151,7 +151,9 @@ const audio = () => ac || (ac = new (window.AudioContext || window.webkitAudioCo
 async function abrirMic() {
   audio(); if (ac.state === "suspended") await ac.resume();
   if (flujo) return;
-  flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error("sin api"), { name: "SinApi" });
+  try { flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { if (e.name === "NotAllowedError" || e.name === "SecurityError") throw e; flujo = await navigator.mediaDevices.getUserMedia({ audio: true }); }   // con opciones simples, por si el celular no acepta las otras
   fuente = ac.createMediaStreamSource(flujo);
 }
 
@@ -272,7 +274,7 @@ function botonGrabar(boton, tiempo, lienzo, color, listo) {
   boton.onclick = async () => {
     if (grabacion) return terminarGrabacion();
     parar();
-    try { await abrirMic(); } catch (e) { tiempo.textContent = "Sin permiso de micrófono"; return; }
+    try { await abrirMic(); } catch (e) { tiempo.textContent = motivoMic(e); return; }
     boton.classList.add("activo"); boton.textContent = "Cortar";
     empezarGrabacion(m => {
       boton.classList.remove("activo"); boton.textContent = "Grabar de nuevo";
@@ -287,11 +289,25 @@ function botonGrabar(boton, tiempo, lienzo, color, listo) {
   };
 }
 
+// Dice por qué no anda el micrófono, con el nombre técnico al final para poder ayudar.
+function motivoMic(e) {
+  const n = (e && e.name) || "Error";
+  const textos = {
+    NotAllowedError: "El micrófono está bloqueado. Tocá el ícono a la izquierda de la dirección → Permisos → Micrófono → Permitir. Si ya está permitido, revisá en Ajustes del celular → Aplicaciones → Chrome → Permisos → Micrófono.",
+    SecurityError: "El navegador no deja usar el micrófono en esta página. Abrila en Chrome con https://",
+    NotFoundError: "No se encontró ningún micrófono en el celular.",
+    NotReadableError: "Otra app está usando el micrófono (una llamada, un grabador, un asistente de voz). Cerrala y probá de nuevo.",
+    AbortError: "El micrófono no arrancó. Cerrá otras apps que lo usen y probá de nuevo.",
+    SinApi: "Este navegador no puede usar el micrófono. Abrí la página en Chrome (no dentro de WhatsApp, Instagram u otra app).",
+  };
+  return (textos[n] || "No se pudo abrir el micrófono.") + " (" + n + ")";
+}
+
 // Inicio
 $("empezar").onclick = async () => {
   nombres = [$("nomA").value.trim() || "Jugador 1", $("nomB").value.trim() || "Jugador 2"];
   try { await abrirMic(); }
-  catch (e) { const a = $("avisoMic"); a.hidden = false; a.textContent = "Hace falta permiso para usar el micrófono. Activalo en la configuración del navegador y probá de nuevo."; return; }
+  catch (e) { const a = $("avisoMic"); a.hidden = false; a.textContent = motivoMic(e); return; }
   marcador(); nuevaRonda();
 };
 function nuevaRonda() {
