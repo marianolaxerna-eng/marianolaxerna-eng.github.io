@@ -2,314 +2,343 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0b0d1a">
-<meta name="description" content="Juego controlado con la voz: hablá, cantá o soplá para mover el cometa.">
-<title>Cometa de Voz</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14112b">
+<meta name="description" content="Juego de voz al revés: grabá una frase, el otro la imita al revés y se escucha si sale.">
+<title>Al Revés</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --fondo: #0b0d1a; --tinta: #f2f0ff; --suave: #a9a6c9; --acento: #ffcf4a; --peligro: #ff5d73; }
+  :root { --fondo: #14112b; --caja: #221d45; --tinta: #f4f1ff; --suave: #b3acd9; --a: #ffcf4a; --b: #5fd3c6; --rojo: #ff5d73; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: var(--fondo); color: var(--tinta); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  .hud { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; pointer-events: none; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .hud .puntos { font-size: 28px; }
-  .hud .record { font-size: 15px; color: var(--suave); }
-  .medidor { position: fixed; left: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0)); width: 10px; height: 120px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; pointer-events: none; }
-  .medidor i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--acento); border-radius: 6px; }
-  .medidor b { position: absolute; left: -3px; right: -3px; height: 2px; background: var(--tinta); opacity: .7; }
-  .pantalla { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: rgba(11,13,26,.82); backdrop-filter: blur(4px); }
-  .pantalla[hidden] { display: none; }
-  h1 { font-size: clamp(34px, 9vw, 56px); line-height: 1.05; }
-  h1 span { color: var(--acento); }
-  p { color: var(--suave); font-size: 17px; max-width: 30em; line-height: 1.45; }
-  .modos { display: flex; gap: 8px; background: rgba(255,255,255,.08); padding: 4px; border-radius: 999px; }
-  .modos button { border: 0; background: transparent; color: var(--tinta); font: inherit; font-weight: 600; font-size: 16px; padding: 10px 18px; border-radius: 999px; cursor: pointer; }
-  .modos button[aria-pressed="true"] { background: var(--tinta); color: var(--fondo); }
-  .jugar { border: 0; background: var(--acento); color: #2a1d00; font: inherit; font-weight: 800; font-size: 20px; padding: 16px 40px; border-radius: 999px; cursor: pointer; min-width: 200px; }
-  .jugar:active { transform: scale(.97); }
-  .nota { font-size: 14px; }
-  .grande { font-size: 64px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
-  .error { color: var(--peligro); }
-  .sonido { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0)); border: 0; background: rgba(255,255,255,.12); color: var(--tinta); width: 48px; height: 48px; border-radius: 50%; font-size: 22px; cursor: pointer; }
+  html, body { min-height: 100%; background: var(--fondo); color: var(--tinta); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { display: flex; flex-direction: column; min-height: 100dvh; padding: calc(16px + env(safe-area-inset-top, 0)) 20px calc(20px + env(safe-area-inset-bottom, 0)); max-width: 520px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .marcador { display: flex; gap: 8px; }
+  .marcador span { background: var(--caja); padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .marcador .ja { color: var(--a); } .marcador .jb { color: var(--b); }
+  .logo { font-weight: 800; font-size: 18px; }
+  .logo span { display: inline-block; transform: scaleX(-1); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+  section[hidden] { display: none; }
+  section { display: flex; flex-direction: column; gap: 16px; flex: 1; }
+  .paso { font-size: 15px; font-weight: 600; color: var(--suave); }
+  h1 { font-size: clamp(30px, 8vw, 40px); line-height: 1.1; }
+  h2 { font-size: 26px; line-height: 1.15; }
+  .quien-a { color: var(--a); } .quien-b { color: var(--b); }
+  p { color: var(--suave); font-size: 17px; line-height: 1.45; }
+  ol { color: var(--suave); font-size: 17px; line-height: 1.5; padding-left: 22px; display: grid; gap: 6px; }
+  ol b { color: var(--tinta); }
+  .nombres { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .nombres label { display: grid; gap: 6px; font-size: 14px; color: var(--suave); }
+  input { font: inherit; font-size: 17px; color: var(--tinta); background: var(--caja); border: 2px solid transparent; border-radius: 12px; padding: 12px; width: 100%; }
+  input:focus { outline: none; border-color: var(--suave); }
+  .onda { background: var(--caja); border-radius: 16px; height: 110px; width: 100%; display: block; }
+  .grabar { align-self: center; width: 132px; height: 132px; border-radius: 50%; border: 0; background: var(--rojo); color: #fff; font: inherit; font-weight: 800; font-size: 17px; cursor: pointer; display: grid; place-items: center; box-shadow: 0 0 0 0 rgba(255,93,115,.5); transition: transform .1s; }
+  .grabar:active { transform: scale(.96); }
+  .grabar.activo { animation: latido 1s infinite; background: #d93a52; }
+  @keyframes latido { 0% { box-shadow: 0 0 0 0 rgba(255,93,115,.55); } 100% { box-shadow: 0 0 0 26px rgba(255,93,115,0); } }
+  .tiempo { text-align: center; font-variant-numeric: tabular-nums; color: var(--suave); font-size: 15px; min-height: 1.4em; }
+  .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button.btn { font: inherit; font-weight: 700; font-size: 16px; border-radius: 999px; padding: 14px 16px; border: 2px solid var(--suave); background: transparent; color: var(--tinta); cursor: pointer; min-height: 52px; }
+  button.btn:disabled { opacity: .35; cursor: default; }
+  button.principal { background: var(--a); border-color: var(--a); color: #2a1d00; }
+  button.principal.b { background: var(--b); border-color: var(--b); color: #06302b; }
+  button.reproducir::before { content: "▶ "; }
+  button.reproducir.reves::before { content: "◀ "; }
+  button.sonando { background: var(--tinta); color: var(--fondo); border-color: var(--tinta); }
+  .empuje { margin-top: auto; display: grid; gap: 10px; }
+  .tarjeta { background: var(--caja); border-radius: 16px; padding: 16px; display: grid; gap: 12px; }
+  .tarjeta h3 { font-size: 15px; color: var(--suave); font-weight: 600; }
+  .aviso { color: var(--rojo); font-size: 15px; }
+  .pase { text-align: center; justify-content: center; align-items: center; }
+  .pase .grande { font-size: 64px; }
 </style>
 </head>
 <body>
-<canvas id="lienzo"></canvas>
-<div class="hud"><span class="puntos" id="puntos">0</span><span class="record" id="record">Récord 0</span></div>
-<div class="medidor" aria-hidden="true"><i id="nivel"></i><b id="umbral"></b></div>
-<button class="sonido" id="sonido" type="button" aria-label="Silenciar sonido">🔊</button>
+<header>
+  <div class="logo">Al <span>Revés</span></div>
+  <div class="marcador" id="marcador" hidden><span class="ja" id="ptsA">A 0</span><span class="jb" id="ptsB">B 0</span></div>
+</header>
 
-<section class="pantalla" id="inicio">
-  <h1>Cometa<br><span>de Voz</span></h1>
-  <p id="explica">Hacé ruido con la voz para subir. En silencio, el cometa cae. Pasá por los huecos y juntá estrellas.</p>
-  <div class="modos" role="group" aria-label="Modo de control">
-    <button type="button" data-modo="volumen" aria-pressed="true">Volumen</button>
-    <button type="button" data-modo="tono">Tono</button>
-  </div>
-  <button class="jugar" id="jugar" type="button">Jugar</button>
-  <p class="nota" id="nota">Te va a pedir permiso para usar el micrófono. Sin micrófono, mantené apretada la pantalla para subir.</p>
-</section>
+<main>
+  <!-- Inicio -->
+  <section id="s-inicio">
+    <h1>Hablá al revés</h1>
+    <ol>
+      <li><b>Uno graba una frase</b> corta.</li>
+      <li>El otro la <b>escucha al revés</b> y trata de <b>imitar ese sonido</b>.</li>
+      <li>La imitación se <b>da vuelta</b>: si salió bien, ¡se entiende la frase original!</li>
+    </ol>
+    <div class="nombres">
+      <label>Jugador 1<input id="nomA" maxlength="14" placeholder="Jugador 1" autocomplete="off"></label>
+      <label>Jugador 2<input id="nomB" maxlength="14" placeholder="Jugador 2" autocomplete="off"></label>
+    </div>
+    <p class="aviso" id="avisoMic" hidden></p>
+    <div class="empuje"><button class="btn principal" id="empezar">Empezar</button></div>
+  </section>
 
-<section class="pantalla" id="fin" hidden>
-  <p>Puntos</p>
-  <div class="grande" id="final">0</div>
-  <p id="mensaje"></p>
-  <button class="jugar" id="otra" type="button">Jugar otra vez</button>
-  <button class="modos" id="menu" type="button" style="border:0;color:var(--tinta);font:inherit;font-weight:600;padding:10px 18px;cursor:pointer">Cambiar modo</button>
-</section>
+  <!-- Paso 1: grabar la frase -->
+  <section id="s-frase" hidden>
+    <p class="paso">Paso 1 de 3</p>
+    <h2><span class="nomA quien-a"></span>, grabá una frase</h2>
+    <p>Algo corto, de 2 a 5 palabras. Que el otro no escuche.</p>
+    <canvas class="onda" id="ondaFrase"></canvas>
+    <button class="grabar" id="grabarFrase">Grabar</button>
+    <div class="tiempo" id="tiempoFrase"></div>
+    <div class="fila">
+      <button class="btn reproducir" id="oirFrase" disabled>Normal</button>
+      <button class="btn reproducir reves" id="oirFraseReves" disabled>Al revés</button>
+    </div>
+    <div class="empuje"><button class="btn principal" id="listoFrase" disabled>Listo</button></div>
+  </section>
+
+  <!-- Pase -->
+  <section id="s-pase" class="pase" hidden>
+    <div class="grande">📱➡️</div>
+    <h2>Pasale el celu a <span class="nomB quien-b"></span></h2>
+    <p>Va a escuchar la frase al revés.</p>
+    <button class="btn principal b" id="recibi">Lo tengo</button>
+  </section>
+
+  <!-- Paso 2: imitar -->
+  <section id="s-imitar" hidden>
+    <p class="paso">Paso 2 de 3</p>
+    <h2><span class="nomB quien-b"></span>, imitá esto</h2>
+    <p>Escuchalo las veces que quieras y grabá el mismo sonido, lo más parecido posible.</p>
+    <canvas class="onda" id="ondaPista"></canvas>
+    <button class="btn reproducir reves" id="oirPista">Escuchar al revés</button>
+    <canvas class="onda" id="ondaIntento"></canvas>
+    <button class="grabar" id="grabarIntento" style="background:var(--b);color:#06302b">Grabar</button>
+    <div class="tiempo" id="tiempoIntento"></div>
+    <button class="btn reproducir" id="oirIntento" disabled>Escuchar mi intento</button>
+    <div class="empuje"><button class="btn principal b" id="darVuelta" disabled>Dar vuelta</button></div>
+  </section>
+
+  <!-- Paso 3: resultado -->
+  <section id="s-resultado" hidden>
+    <p class="paso">Paso 3 de 3</p>
+    <h2>¿Se entiende?</h2>
+    <div class="tarjeta">
+      <h3>Intento de <span class="nomB quien-b"></span>, dado vuelta</h3>
+      <canvas class="onda" id="ondaFinal"></canvas>
+      <button class="btn principal b reproducir reves" id="oirFinal">Escuchar</button>
+    </div>
+    <div class="tarjeta">
+      <h3>Frase original de <span class="nomA quien-a"></span></h3>
+      <button class="btn reproducir" id="oirOriginal">Escuchar</button>
+    </div>
+    <div class="empuje">
+      <div class="fila">
+        <button class="btn" id="noSalio">No salió</button>
+        <button class="btn principal" id="salio">¡Salió! +1</button>
+      </div>
+      <button class="btn" id="repetir">Grabar el intento de nuevo</button>
+    </div>
+  </section>
+</main>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const lienzo = $("lienzo"), g = lienzo.getContext("2d");
-let W = 0, H = 0, DPR = 1;
-function medir() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; lienzo.width = W * DPR; lienzo.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
-addEventListener("resize", medir); medir();
+const MAX_SEG = 8;
 
-// ---------- Audio: micrófono y altavoz ----------
-let ctxAudio = null, analizador = null, datos = null, micOk = false, mudo = false, salida = null;
-let umbral = 0.03, nivelVoz = 0, tonoHz = 0;
+// ---------- Audio ----------
+let ac = null, flujo = null, fuente = null;
+const audio = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
 
-async function prepararAudio() {
-  if (!ctxAudio) {
-    ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
-    salida = ctxAudio.createGain(); salida.gain.value = mudo ? 0 : 0.5; salida.connect(ctxAudio.destination);
-  }
-  if (ctxAudio.state === "suspended") await ctxAudio.resume();
-  if (micOk) return true;
-  try {
-    const flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
-    const fuente = ctxAudio.createMediaStreamSource(flujo);
-    analizador = ctxAudio.createAnalyser(); analizador.fftSize = 2048;
-    datos = new Float32Array(analizador.fftSize);
-    fuente.connect(analizador);   // no va al altavoz: así no hay acople
-    micOk = true;
-    await calibrar();
-    return true;
-  } catch (e) {
-    $("nota").textContent = "No hay micrófono: mantené apretada la pantalla para subir.";
-    $("nota").classList.add("error");
-    return false;
-  }
+async function abrirMic() {
+  audio(); if (ac.state === "suspended") await ac.resume();
+  if (flujo) return;
+  flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  fuente = ac.createMediaStreamSource(flujo);
 }
 
-function leerMic() {
-  if (!micOk) return;
-  analizador.getFloatTimeDomainData(datos);
-  let suma = 0; for (let i = 0; i < datos.length; i++) suma += datos[i] * datos[i];
-  nivelVoz = Math.sqrt(suma / datos.length);
-  tonoHz = nivelVoz > umbral ? detectarTono(datos, ctxAudio.sampleRate) : 0;
+// Graba muestras crudas: no depende de códecs, y así se pueden dar vuelta.
+let grabacion = null;
+function empezarGrabacion(alTerminar, alAvanzar) {
+  const nodo = ac.createScriptProcessor(4096, 1, 1), trozos = [], silencio = ac.createGain();
+  silencio.gain.value = 0;   // el nodo necesita salida, pero no al altavoz
+  const t0 = ac.currentTime;
+  nodo.onaudioprocess = e => {
+    trozos.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    const t = ac.currentTime - t0; alAvanzar(t, trozos);
+    if (t >= MAX_SEG) terminarGrabacion();
+  };
+  fuente.connect(nodo); nodo.connect(silencio); silencio.connect(ac.destination);
+  grabacion = { nodo, silencio, trozos, alTerminar };
+}
+function terminarGrabacion() {
+  if (!grabacion) return;
+  const { nodo, silencio, trozos, alTerminar } = grabacion; grabacion = null;
+  fuente.disconnect(nodo); nodo.disconnect(); silencio.disconnect();
+  const largo = trozos.reduce((n, t) => n + t.length, 0), todo = new Float32Array(largo);
+  let i = 0; for (const t of trozos) { todo.set(t, i); i += t.length; }
+  alTerminar(recortar(todo));
 }
 
-// Ruido del ambiente durante 0,8 s: el umbral queda por encima.
-function calibrar() {
-  return new Promise(listo => {
-    let max = 0; const t0 = performance.now();
-    (function paso() {
-      leerMic(); max = Math.max(max, nivelVoz);
-      if (performance.now() - t0 < 800) requestAnimationFrame(paso);
-      else { umbral = Math.min(0.06, Math.max(0.02, max * 1.8)); listo(); }
-    })();
+// Saca el silencio del principio y del final, para que al revés no empiece mudo.
+function recortar(m) {
+  const v = 1024, rms = i => { let s = 0; for (let j = i; j < Math.min(i + v, m.length); j++) s += m[j] * m[j]; return Math.sqrt(s / v); };
+  let pico = 0; for (let i = 0; i < m.length; i += v) pico = Math.max(pico, rms(i));
+  const umbral = Math.max(0.008, pico * 0.08);
+  let a = 0, b = m.length;
+  while (a < m.length && rms(a) < umbral) a += v;
+  while (b > a && rms(Math.max(0, b - v)) < umbral) b -= v;
+  const margen = Math.floor(ac.sampleRate * 0.08);
+  return m.slice(Math.max(0, a - margen), Math.min(m.length, b + margen));
+}
+const alReves = m => m.slice().reverse();
+
+let sonando = null;
+function reproducir(muestras, boton, lienzo) {
+  parar();
+  if (!muestras || !muestras.length) return;
+  const buf = ac.createBuffer(1, muestras.length, ac.sampleRate); buf.copyToChannel(muestras, 0);
+  const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination);
+  const t0 = ac.currentTime, dur = buf.duration;
+  sonando = { src, boton, lienzo, muestras };
+  boton && boton.classList.add("sonando");
+  src.onended = () => { if (sonando && sonando.src === src) parar(); };
+  src.start();
+  (function cuadro() {
+    if (!sonando || sonando.src !== src) return;
+    if (lienzo) dibujarOnda(lienzo, muestras, Math.min(1, (ac.currentTime - t0) / dur));
+    requestAnimationFrame(cuadro);
+  })();
+}
+function parar() {
+  if (!sonando) return;
+  const { src, boton, lienzo, muestras } = sonando; sonando = null;
+  try { src.stop(); } catch (e) {}
+  boton && boton.classList.remove("sonando");
+  if (lienzo) dibujarOnda(lienzo, muestras, null);
+}
+// Tocar el mismo botón mientras suena lo frena.
+function alternar(muestras, boton, lienzo) { if (sonando && sonando.boton === boton) parar(); else reproducir(muestras, boton, lienzo); }
+
+// ---------- Dibujo de la onda ----------
+function dibujarOnda(lienzo, muestras, avance, color) {
+  const dpr = Math.min(devicePixelRatio || 1, 2), w = lienzo.clientWidth, h = lienzo.clientHeight;
+  if (lienzo.width !== w * dpr) { lienzo.width = w * dpr; lienzo.height = h * dpr; }
+  const g = lienzo.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  color = color || lienzo.dataset.color || "#f4f1ff";
+  if (!muestras || !muestras.length) {
+    g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(12, h / 2 - 1, w - 24, 2); return;
+  }
+  const barras = Math.floor((w - 24) / 4), paso = Math.max(1, Math.floor(muestras.length / barras));
+  let max = 0.001; const alt = [];
+  for (let i = 0; i < barras; i++) { let s = 0; for (let j = i * paso; j < (i + 1) * paso && j < muestras.length; j++) s = Math.max(s, Math.abs(muestras[j])); alt.push(s); max = Math.max(max, s); }
+  alt.forEach((s, i) => {
+    const x = 12 + i * 4, a = Math.max(2, (s / max) * (h - 24));
+    g.fillStyle = avance != null && i / barras <= avance ? color : avance != null ? "rgba(255,255,255,.3)" : color;
+    g.fillRect(x, h / 2 - a / 2, 2.5, a);
   });
 }
 
-// Autocorrelación: frecuencia fundamental entre 80 y 1000 Hz, o 0.
-function detectarTono(buf, fs) {
-  const n = 1024, minL = Math.floor(fs / 1000), maxL = Math.floor(fs / 80);
-  let mejor = 0, mejorL = -1, prev = 1, subiendo = false;
-  let energia = 0; for (let i = 0; i < n; i++) energia += buf[i] * buf[i];
-  if (energia === 0) return 0;
-  for (let L = minL; L <= maxL; L++) {
-    let c = 0; for (let i = 0; i < n; i++) c += buf[i] * buf[i + L];
-    c /= energia;
-    if (c > prev) subiendo = true;
-    if (subiendo && c > mejor) { mejor = c; mejorL = L; }
-    if (subiendo && c < prev && mejor > 0.85) break;
-    prev = c;
+// ---------- Estado del juego ----------
+let nombres = ["Jugador 1", "Jugador 2"], puntos = [0, 0], turno = 0;   // turno: quién graba la frase
+let frase = null, intento = null;
+const quienA = () => nombres[turno], quienB = () => nombres[1 - turno];
+
+function mostrar(id) {
+  parar();
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== id);
+  document.querySelectorAll(".nomA").forEach(e => e.textContent = quienA());
+  document.querySelectorAll(".nomB").forEach(e => e.textContent = quienB());
+  scrollTo(0, 0);
+  requestAnimationFrame(redibujar);
+}
+function redibujar() {
+  {
+    dibujarOnda($("ondaFrase"), frase, null, "#ffcf4a");
+    dibujarOnda($("ondaPista"), frase && alReves(frase), null, "#ffcf4a");
+    dibujarOnda($("ondaIntento"), intento, null, "#5fd3c6");
+    dibujarOnda($("ondaFinal"), intento && alReves(intento), null, "#5fd3c6");
   }
-  return mejor > 0.6 && mejorL > 0 ? fs / mejorL : 0;
+}
+["ondaFrase", "ondaPista"].forEach(id => $(id).dataset.color = "#ffcf4a");
+["ondaIntento", "ondaFinal"].forEach(id => $(id).dataset.color = "#5fd3c6");
+
+function marcador() {
+  $("marcador").hidden = false;
+  $("ptsA").textContent = nombres[0] + " " + puntos[0];
+  $("ptsB").textContent = nombres[1] + " " + puntos[1];
 }
 
-function sonar(frec, dur, tipo = "sine", vol = 0.4, hasta = frec) {
-  if (!ctxAudio || mudo) return;
-  const t = ctxAudio.currentTime, o = ctxAudio.createOscillator(), v = ctxAudio.createGain();
-  o.type = tipo; o.frequency.setValueAtTime(frec, t); o.frequency.exponentialRampToValueAtTime(hasta, t + dur);
-  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(v); v.connect(salida); o.start(t); o.stop(t + dur + 0.02);
-}
-const sonidoEstrella = () => { sonar(880, 0.12, "triangle", 0.35); setTimeout(() => sonar(1320, 0.18, "triangle", 0.3), 70); };
-const sonidoPaso = () => sonar(520, 0.08, "sine", 0.15);
-function sonidoChoque() {
-  if (!ctxAudio || mudo) return;
-  const t = ctxAudio.currentTime, largo = ctxAudio.sampleRate * 0.5, b = ctxAudio.createBuffer(1, largo, ctxAudio.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < largo; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / largo) ** 2;
-  const f = ctxAudio.createBufferSource(), v = ctxAudio.createGain(); f.buffer = b; v.gain.value = 0.5;
-  f.connect(v); v.connect(salida); f.start(t);
-  sonar(220, 0.5, "sawtooth", 0.25, 55);
-}
-
-$("sonido").onclick = () => {
-  mudo = !mudo; $("sonido").textContent = mudo ? "🔇" : "🔊";
-  $("sonido").setAttribute("aria-label", mudo ? "Activar sonido" : "Silenciar sonido");
-  if (salida) salida.gain.value = mudo ? 0 : 0.5;
-};
-
-// ---------- Juego ----------
-let modo = localStorage.getItem("cometa-modo") || "volumen";
-let record = +localStorage.getItem("cometa-record") || 0;
-let estado = "menu", puntos = 0, gracia = 0, jugador, muros, estrellas, chispas, fondo, velocidad, distancia, tocando = false, ultimo = 0;
-$("record").textContent = "Récord " + record;
-
-const textos = {
-  volumen: "Hacé ruido con la voz para subir: hablá, cantá o soplá. En silencio, el cometa cae. Pasá por los huecos y juntá estrellas.",
-  tono: "Cantá: una nota aguda lleva el cometa arriba y una grave abajo. En silencio, cae. Pasá por los huecos y juntá estrellas.",
-};
-function elegirModo(m) {
-  modo = m; localStorage.setItem("cometa-modo", m);
-  document.querySelectorAll("[data-modo]").forEach(b => b.setAttribute("aria-pressed", b.dataset.modo === m));
-  $("explica").textContent = textos[m];
-}
-document.querySelectorAll("[data-modo]").forEach(b => b.onclick = () => elegirModo(b.dataset.modo));
-elegirModo(modo);
-
-fondo = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() * 0.8 + 0.2 }));
-
-function nuevaPartida() {
-  puntos = 0; velocidad = 160; distancia = 0; gracia = 1.5;
-  jugador = { y: H / 2, vy: 0, r: Math.max(12, Math.min(W, H) * 0.028), estela: [] };
-  muros = []; estrellas = []; chispas = [];
-  estado = "jugando"; ultimo = performance.now();
-  $("puntos").textContent = "0";
-}
-
-function agregarMuro() {
-  const ancho = Math.max(56, W * 0.09), hueco = Math.max(H * 0.34 - distancia * 0.004, H * 0.24, jugador.r * 6);
-  const centro = hueco / 2 + 40 + Math.random() * (H - hueco - 80);
-  muros.push({ x: W + 20, ancho, arriba: centro - hueco / 2, abajo: centro + hueco / 2, pasado: false });
-  if (Math.random() < 0.75) estrellas.push({ x: W + 20 + ancho / 2, y: centro + (Math.random() - 0.5) * hueco * 0.5, viva: true, fase: Math.random() * 6 });
-}
-
-function explotar(x, y, color, n) {
-  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 220; chispas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 1, color }); }
-}
-
-function actualizar(dt) {
-  leerMic();
-  const j = jugador, gravedad = H * 1.1;
-  if (gracia > 0) { gracia -= dt; j.vy = 0; return; }   // 1,5 s para prepararse
-  const hayVoz = micOk && nivelVoz > umbral;
-  if (modo === "tono" && micOk) {
-    if (tonoHz > 0) {
-      // De 110 Hz (abajo) a 660 Hz (arriba), en escala de octavas.
-      const p = Math.min(1, Math.max(0, Math.log2(tonoHz / 110) / Math.log2(6)));
-      const objetivo = H - 40 - p * (H - 80);
-      j.vy += ((objetivo - j.y) * 14 - j.vy * 6) * dt;
-    } else j.vy += gravedad * 0.6 * dt;
-  } else {
-    const empuje = tocando ? 1.6 : hayVoz ? Math.min(2.2, 0.9 + (nivelVoz - umbral) / umbral * 0.5) : 0;
-    j.vy += (gravedad - empuje * gravedad * 1.55) * dt;
-  }
-  j.vy = Math.max(-H * 0.9, Math.min(H * 0.9, j.vy));
-  j.y += j.vy * dt;
-  const jx = W * 0.25;
-  j.estela.unshift({ x: jx, y: j.y }); if (j.estela.length > 18) j.estela.pop();
-
-  velocidad = Math.min(340, 160 + distancia * 0.012);
-  const dx = velocidad * dt; distancia += dx;
-  const separacion = Math.max(240, W * 0.55);
-  if (!muros.length || muros[muros.length - 1].x < W + 20 - separacion) agregarMuro();
-  muros.forEach(m => m.x -= dx); estrellas.forEach(e => e.x -= dx);
-  muros = muros.filter(m => m.x + m.ancho > -20); estrellas = estrellas.filter(e => e.x > -30 && e.viva);
-
-  for (const m of muros) {
-    if (!m.pasado && m.x + m.ancho < jx) { m.pasado = true; puntos += 1; sonidoPaso(); }
-    const dentroX = jx + j.r > m.x && jx - j.r < m.x + m.ancho;
-    if (dentroX && (j.y - j.r < m.arriba || j.y + j.r > m.abajo)) return perder();
-  }
-  if (j.y - j.r < 0 || j.y + j.r > H) return perder();
-  for (const e of estrellas) if (Math.hypot(e.x - jx, e.y - j.y) < j.r + 16) { e.viva = false; puntos += 3; sonidoEstrella(); explotar(e.x, e.y, "#ffcf4a", 14); }
-  $("puntos").textContent = puntos;
-}
-
-function perder() {
-  estado = "fin"; sonidoChoque(); explotar(W * 0.25, jugador.y, "#ff5d73", 40);
-  const nuevo = puntos > record;
-  if (nuevo) { record = puntos; localStorage.setItem("cometa-record", record); $("record").textContent = "Récord " + record; }
-  setTimeout(() => {
-    $("final").textContent = puntos;
-    $("mensaje").textContent = nuevo ? "¡Nuevo récord!" : "Récord: " + record;
-    $("fin").hidden = false;
-  }, 700);
-}
-
-// ---------- Dibujo ----------
-function dibujar(t, dt) {
-  g.fillStyle = "#0b0d1a"; g.fillRect(0, 0, W, H);
-  const avance = estado === "jugando" ? velocidad : 30;
-  for (const s of fondo) {
-    s.x -= (avance * dt * s.z) / W; if (s.x < 0) { s.x += 1; s.y = Math.random(); }
-    g.fillStyle = `rgba(220,215,255,${0.25 + s.z * 0.5})`; g.fillRect(s.x * W, s.y * H, s.z * 2.2, s.z * 2.2);
-  }
-  if (!jugador) return;
-  for (const m of muros) {
-    g.fillStyle = "#2b2f5a";
-    redondo(m.x, -20, m.ancho, m.arriba + 20, 14); redondo(m.x, m.abajo, m.ancho, H - m.abajo + 20, 14);
-    g.fillStyle = "#6f73c9"; g.fillRect(m.x, m.arriba - 6, m.ancho, 6); g.fillRect(m.x, m.abajo, m.ancho, 6);
-  }
-  for (const e of estrellas) estrella(e.x, e.y + Math.sin(t / 300 + e.fase) * 4, 14, "#ffcf4a");
-  const j = jugador;
-  if (estado !== "fin") {
-    j.estela.forEach((p, i) => {
-      const a = 1 - i / j.estela.length, x = p.x - i * velocidad * 0.016;
-      g.fillStyle = `rgba(120,200,255,${a * 0.5})`; g.beginPath(); g.arc(x, p.y, j.r * a, 0, 7); g.fill();
+// Botón de grabar: tocar para empezar, tocar para cortar.
+function botonGrabar(boton, tiempo, lienzo, color, listo) {
+  boton.onclick = async () => {
+    if (grabacion) return terminarGrabacion();
+    parar();
+    try { await abrirMic(); } catch (e) { tiempo.textContent = "Sin permiso de micrófono"; return; }
+    boton.classList.add("activo"); boton.textContent = "Cortar";
+    empezarGrabacion(m => {
+      boton.classList.remove("activo"); boton.textContent = "Grabar de nuevo";
+      const corto = m.length < ac.sampleRate * 0.3;
+      tiempo.textContent = corto ? "No se escuchó nada, probá de nuevo" : (m.length / ac.sampleRate).toFixed(1) + " s";
+      listo(corto ? null : m);
+    }, (t, trozos) => {
+      tiempo.textContent = t.toFixed(1) + " s de " + MAX_SEG;
+      const ult = trozos.slice(-60), m = new Float32Array(ult.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of ult) { m.set(x, i); i += x.length; }
+      dibujarOnda(lienzo, m, null, color);
     });
-    g.fillStyle = "#e9f6ff"; g.beginPath(); g.arc(W * 0.25, j.y, j.r, 0, 7); g.fill();
-    g.fillStyle = "#7cc8ff"; g.beginPath(); g.arc(W * 0.25 + j.r * 0.25, j.y - j.r * 0.25, j.r * 0.45, 0, 7); g.fill();
-  }
-  if (estado === "jugando" && gracia > 0) { g.fillStyle = "#f2f0ff"; g.font = "800 40px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(gracia > 0.6 ? "¿Listo?" : "¡Ya!", W / 2, H * 0.3); }
-  chispas.forEach(c => { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 300 * dt; c.vida -= dt * 1.4; g.globalAlpha = Math.max(0, c.vida); g.fillStyle = c.color; g.fillRect(c.x, c.y, 4, 4); });
-  g.globalAlpha = 1; chispas = chispas.filter(c => c.vida > 0);
-}
-function redondo(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fill(); }
-function estrella(x, y, r, color) {
-  g.fillStyle = color; g.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
-  g.closePath(); g.fill();
+  };
 }
 
-function medidor() {
-  const max = Math.max(umbral * 3, 0.1);
-  $("nivel").style.height = Math.min(100, nivelVoz / max * 100) + "%";
-  $("umbral").style.bottom = Math.min(100, umbral / max * 100) + "%";
+// Inicio
+$("empezar").onclick = async () => {
+  nombres = [$("nomA").value.trim() || "Jugador 1", $("nomB").value.trim() || "Jugador 2"];
+  try { await abrirMic(); }
+  catch (e) { const a = $("avisoMic"); a.hidden = false; a.textContent = "Hace falta permiso para usar el micrófono. Activalo en la configuración del navegador y probá de nuevo."; return; }
+  marcador(); nuevaRonda();
+};
+function nuevaRonda() {
+  frase = null; intento = null;
+  $("oirFrase").disabled = $("oirFraseReves").disabled = $("listoFrase").disabled = true;
+  $("grabarFrase").textContent = "Grabar"; $("tiempoFrase").textContent = "";
+  mostrar("s-frase");
 }
 
-function bucle(t) {
-  const dt = Math.min(0.05, (t - ultimo) / 1000 || 0); ultimo = t;
-  if (estado === "jugando") actualizar(dt); else leerMic();
-  dibujar(t, dt); medidor();
-  requestAnimationFrame(bucle);
+// Paso 1
+botonGrabar($("grabarFrase"), $("tiempoFrase"), $("ondaFrase"), "#ffcf4a", m => {
+  frase = m; dibujarOnda($("ondaFrase"), frase, null, "#ffcf4a");
+  $("oirFrase").disabled = $("oirFraseReves").disabled = $("listoFrase").disabled = !m;
+});
+$("oirFrase").onclick = () => alternar(frase, $("oirFrase"), $("ondaFrase"));
+$("oirFraseReves").onclick = () => alternar(alReves(frase), $("oirFraseReves"), $("ondaFrase"));
+$("listoFrase").onclick = () => mostrar("s-pase");
+$("recibi").onclick = () => empezarImitacion();
+
+// Paso 2
+function empezarImitacion() {
+  intento = null;
+  $("oirIntento").disabled = $("darVuelta").disabled = true;
+  $("grabarIntento").textContent = "Grabar"; $("tiempoIntento").textContent = "";
+  mostrar("s-imitar");
 }
-requestAnimationFrame(bucle);
+$("oirPista").onclick = () => alternar(alReves(frase), $("oirPista"), $("ondaPista"));
+botonGrabar($("grabarIntento"), $("tiempoIntento"), $("ondaIntento"), "#5fd3c6", m => {
+  intento = m; dibujarOnda($("ondaIntento"), intento, null, "#5fd3c6");
+  $("oirIntento").disabled = $("darVuelta").disabled = !m;
+});
+$("oirIntento").onclick = () => alternar(intento, $("oirIntento"), $("ondaIntento"));
+$("darVuelta").onclick = () => { mostrar("s-resultado"); setTimeout(() => reproducir(alReves(intento), $("oirFinal"), $("ondaFinal")), 300); };
 
-async function empezar() {
-  $("jugar").disabled = true; $("jugar").textContent = "Escuchando…";
-  await prepararAudio();
-  $("jugar").disabled = false; $("jugar").textContent = "Jugar";
-  $("inicio").hidden = true; $("fin").hidden = true;
-  nuevaPartida();
+// Paso 3
+$("oirFinal").onclick = () => alternar(alReves(intento), $("oirFinal"), $("ondaFinal"));
+$("oirOriginal").onclick = () => alternar(frase, $("oirOriginal"), null);
+$("repetir").onclick = () => empezarImitacion();
+function siguiente(gano) {
+  if (gano) puntos[1 - turno]++;
+  turno = 1 - turno; marcador(); nuevaRonda();
 }
-$("jugar").onclick = empezar;
-$("otra").onclick = empezar;
-$("menu").onclick = () => { $("fin").hidden = true; $("inicio").hidden = false; estado = "menu"; };
+$("salio").onclick = () => siguiente(true);
+$("noSalio").onclick = () => siguiente(false);
 
-lienzo.addEventListener("pointerdown", () => tocando = true);
-addEventListener("pointerup", () => tocando = false);
-addEventListener("pointercancel", () => tocando = false);
-document.addEventListener("visibilitychange", () => { if (document.hidden && estado === "jugando") perder(); });
-
+addEventListener("resize", () => { if (!sonando && !grabacion) redibujar(); });
+mostrar("s-inicio");
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
