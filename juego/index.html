@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d1a">
+<meta name="description" content="Juego controlado con la voz: hablá, cantá o soplá para mover el cometa.">
+<title>Cometa de Voz</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --fondo: #0b0d1a; --tinta: #f2f0ff; --suave: #a9a6c9; --acento: #ffcf4a; --peligro: #ff5d73; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--fondo); color: var(--tinta); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; pointer-events: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hud .puntos { font-size: 28px; }
+  .hud .record { font-size: 15px; color: var(--suave); }
+  .medidor { position: fixed; left: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0)); width: 10px; height: 120px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; pointer-events: none; }
+  .medidor i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--acento); border-radius: 6px; }
+  .medidor b { position: absolute; left: -3px; right: -3px; height: 2px; background: var(--tinta); opacity: .7; }
+  .pantalla { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: rgba(11,13,26,.82); backdrop-filter: blur(4px); }
+  .pantalla[hidden] { display: none; }
+  h1 { font-size: clamp(34px, 9vw, 56px); line-height: 1.05; }
+  h1 span { color: var(--acento); }
+  p { color: var(--suave); font-size: 17px; max-width: 30em; line-height: 1.45; }
+  .modos { display: flex; gap: 8px; background: rgba(255,255,255,.08); padding: 4px; border-radius: 999px; }
+  .modos button { border: 0; background: transparent; color: var(--tinta); font: inherit; font-weight: 600; font-size: 16px; padding: 10px 18px; border-radius: 999px; cursor: pointer; }
+  .modos button[aria-pressed="true"] { background: var(--tinta); color: var(--fondo); }
+  .jugar { border: 0; background: var(--acento); color: #2a1d00; font: inherit; font-weight: 800; font-size: 20px; padding: 16px 40px; border-radius: 999px; cursor: pointer; min-width: 200px; }
+  .jugar:active { transform: scale(.97); }
+  .nota { font-size: 14px; }
+  .grande { font-size: 64px; font-weight: 800; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .error { color: var(--peligro); }
+  .sonido { position: fixed; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0)); border: 0; background: rgba(255,255,255,.12); color: var(--tinta); width: 48px; height: 48px; border-radius: 50%; font-size: 22px; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div class="hud"><span class="puntos" id="puntos">0</span><span class="record" id="record">Récord 0</span></div>
+<div class="medidor" aria-hidden="true"><i id="nivel"></i><b id="umbral"></b></div>
+<button class="sonido" id="sonido" type="button" aria-label="Silenciar sonido">🔊</button>
+
+<section class="pantalla" id="inicio">
+  <h1>Cometa<br><span>de Voz</span></h1>
+  <p id="explica">Hacé ruido con la voz para subir. En silencio, el cometa cae. Pasá por los huecos y juntá estrellas.</p>
+  <div class="modos" role="group" aria-label="Modo de control">
+    <button type="button" data-modo="volumen" aria-pressed="true">Volumen</button>
+    <button type="button" data-modo="tono">Tono</button>
+  </div>
+  <button class="jugar" id="jugar" type="button">Jugar</button>
+  <p class="nota" id="nota">Te va a pedir permiso para usar el micrófono. Sin micrófono, mantené apretada la pantalla para subir.</p>
+</section>
+
+<section class="pantalla" id="fin" hidden>
+  <p>Puntos</p>
+  <div class="grande" id="final">0</div>
+  <p id="mensaje"></p>
+  <button class="jugar" id="otra" type="button">Jugar otra vez</button>
+  <button class="modos" id="menu" type="button" style="border:0;color:var(--tinta);font:inherit;font-weight:600;padding:10px 18px;cursor:pointer">Cambiar modo</button>
+</section>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const lienzo = $("lienzo"), g = lienzo.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+function medir() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; lienzo.width = W * DPR; lienzo.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener("resize", medir); medir();
+
+// ---------- Audio: micrófono y altavoz ----------
+let ctxAudio = null, analizador = null, datos = null, micOk = false, mudo = false, salida = null;
+let umbral = 0.03, nivelVoz = 0, tonoHz = 0;
+
+async function prepararAudio() {
+  if (!ctxAudio) {
+    ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+    salida = ctxAudio.createGain(); salida.gain.value = mudo ? 0 : 0.5; salida.connect(ctxAudio.destination);
+  }
+  if (ctxAudio.state === "suspended") await ctxAudio.resume();
+  if (micOk) return true;
+  try {
+    const flujo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+    const fuente = ctxAudio.createMediaStreamSource(flujo);
+    analizador = ctxAudio.createAnalyser(); analizador.fftSize = 2048;
+    datos = new Float32Array(analizador.fftSize);
+    fuente.connect(analizador);   // no va al altavoz: así no hay acople
+    micOk = true;
+    await calibrar();
+    return true;
+  } catch (e) {
+    $("nota").textContent = "No hay micrófono: mantené apretada la pantalla para subir.";
+    $("nota").classList.add("error");
+    return false;
+  }
+}
+
+function leerMic() {
+  if (!micOk) return;
+  analizador.getFloatTimeDomainData(datos);
+  let suma = 0; for (let i = 0; i < datos.length; i++) suma += datos[i] * datos[i];
+  nivelVoz = Math.sqrt(suma / datos.length);
+  tonoHz = nivelVoz > umbral ? detectarTono(datos, ctxAudio.sampleRate) : 0;
+}
+
+// Ruido del ambiente durante 0,8 s: el umbral queda por encima.
+function calibrar() {
+  return new Promise(listo => {
+    let max = 0; const t0 = performance.now();
+    (function paso() {
+      leerMic(); max = Math.max(max, nivelVoz);
+      if (performance.now() - t0 < 800) requestAnimationFrame(paso);
+      else { umbral = Math.min(0.06, Math.max(0.02, max * 1.8)); listo(); }
+    })();
+  });
+}
+
+// Autocorrelación: frecuencia fundamental entre 80 y 1000 Hz, o 0.
+function detectarTono(buf, fs) {
+  const n = 1024, minL = Math.floor(fs / 1000), maxL = Math.floor(fs / 80);
+  let mejor = 0, mejorL = -1, prev = 1, subiendo = false;
+  let energia = 0; for (let i = 0; i < n; i++) energia += buf[i] * buf[i];
+  if (energia === 0) return 0;
+  for (let L = minL; L <= maxL; L++) {
+    let c = 0; for (let i = 0; i < n; i++) c += buf[i] * buf[i + L];
+    c /= energia;
+    if (c > prev) subiendo = true;
+    if (subiendo && c > mejor) { mejor = c; mejorL = L; }
+    if (subiendo && c < prev && mejor > 0.85) break;
+    prev = c;
+  }
+  return mejor > 0.6 && mejorL > 0 ? fs / mejorL : 0;
+}
+
+function sonar(frec, dur, tipo = "sine", vol = 0.4, hasta = frec) {
+  if (!ctxAudio || mudo) return;
+  const t = ctxAudio.currentTime, o = ctxAudio.createOscillator(), v = ctxAudio.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(frec, t); o.frequency.exponentialRampToValueAtTime(hasta, t + dur);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(v); v.connect(salida); o.start(t); o.stop(t + dur + 0.02);
+}
+const sonidoEstrella = () => { sonar(880, 0.12, "triangle", 0.35); setTimeout(() => sonar(1320, 0.18, "triangle", 0.3), 70); };
+const sonidoPaso = () => sonar(520, 0.08, "sine", 0.15);
+function sonidoChoque() {
+  if (!ctxAudio || mudo) return;
+  const t = ctxAudio.currentTime, largo = ctxAudio.sampleRate * 0.5, b = ctxAudio.createBuffer(1, largo, ctxAudio.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < largo; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / largo) ** 2;
+  const f = ctxAudio.createBufferSource(), v = ctxAudio.createGain(); f.buffer = b; v.gain.value = 0.5;
+  f.connect(v); v.connect(salida); f.start(t);
+  sonar(220, 0.5, "sawtooth", 0.25, 55);
+}
+
+$("sonido").onclick = () => {
+  mudo = !mudo; $("sonido").textContent = mudo ? "🔇" : "🔊";
+  $("sonido").setAttribute("aria-label", mudo ? "Activar sonido" : "Silenciar sonido");
+  if (salida) salida.gain.value = mudo ? 0 : 0.5;
+};
+
+// ---------- Juego ----------
+let modo = localStorage.getItem("cometa-modo") || "volumen";
+let record = +localStorage.getItem("cometa-record") || 0;
+let estado = "menu", puntos = 0, gracia = 0, jugador, muros, estrellas, chispas, fondo, velocidad, distancia, tocando = false, ultimo = 0;
+$("record").textContent = "Récord " + record;
+
+const textos = {
+  volumen: "Hacé ruido con la voz para subir: hablá, cantá o soplá. En silencio, el cometa cae. Pasá por los huecos y juntá estrellas.",
+  tono: "Cantá: una nota aguda lleva el cometa arriba y una grave abajo. En silencio, cae. Pasá por los huecos y juntá estrellas.",
+};
+function elegirModo(m) {
+  modo = m; localStorage.setItem("cometa-modo", m);
+  document.querySelectorAll("[data-modo]").forEach(b => b.setAttribute("aria-pressed", b.dataset.modo === m));
+  $("explica").textContent = textos[m];
+}
+document.querySelectorAll("[data-modo]").forEach(b => b.onclick = () => elegirModo(b.dataset.modo));
+elegirModo(modo);
+
+fondo = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() * 0.8 + 0.2 }));
+
+function nuevaPartida() {
+  puntos = 0; velocidad = 160; distancia = 0; gracia = 1.5;
+  jugador = { y: H / 2, vy: 0, r: Math.max(12, Math.min(W, H) * 0.028), estela: [] };
+  muros = []; estrellas = []; chispas = [];
+  estado = "jugando"; ultimo = performance.now();
+  $("puntos").textContent = "0";
+}
+
+function agregarMuro() {
+  const ancho = Math.max(56, W * 0.09), hueco = Math.max(H * 0.34 - distancia * 0.004, H * 0.24, jugador.r * 6);
+  const centro = hueco / 2 + 40 + Math.random() * (H - hueco - 80);
+  muros.push({ x: W + 20, ancho, arriba: centro - hueco / 2, abajo: centro + hueco / 2, pasado: false });
+  if (Math.random() < 0.75) estrellas.push({ x: W + 20 + ancho / 2, y: centro + (Math.random() - 0.5) * hueco * 0.5, viva: true, fase: Math.random() * 6 });
+}
+
+function explotar(x, y, color, n) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 220; chispas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 1, color }); }
+}
+
+function actualizar(dt) {
+  leerMic();
+  const j = jugador, gravedad = H * 1.1;
+  if (gracia > 0) { gracia -= dt; j.vy = 0; return; }   // 1,5 s para prepararse
+  const hayVoz = micOk && nivelVoz > umbral;
+  if (modo === "tono" && micOk) {
+    if (tonoHz > 0) {
+      // De 110 Hz (abajo) a 660 Hz (arriba), en escala de octavas.
+      const p = Math.min(1, Math.max(0, Math.log2(tonoHz / 110) / Math.log2(6)));
+      const objetivo = H - 40 - p * (H - 80);
+      j.vy += ((objetivo - j.y) * 14 - j.vy * 6) * dt;
+    } else j.vy += gravedad * 0.6 * dt;
+  } else {
+    const empuje = tocando ? 1.6 : hayVoz ? Math.min(2.2, 0.9 + (nivelVoz - umbral) / umbral * 0.5) : 0;
+    j.vy += (gravedad - empuje * gravedad * 1.55) * dt;
+  }
+  j.vy = Math.max(-H * 0.9, Math.min(H * 0.9, j.vy));
+  j.y += j.vy * dt;
+  const jx = W * 0.25;
+  j.estela.unshift({ x: jx, y: j.y }); if (j.estela.length > 18) j.estela.pop();
+
+  velocidad = Math.min(340, 160 + distancia * 0.012);
+  const dx = velocidad * dt; distancia += dx;
+  const separacion = Math.max(240, W * 0.55);
+  if (!muros.length || muros[muros.length - 1].x < W + 20 - separacion) agregarMuro();
+  muros.forEach(m => m.x -= dx); estrellas.forEach(e => e.x -= dx);
+  muros = muros.filter(m => m.x + m.ancho > -20); estrellas = estrellas.filter(e => e.x > -30 && e.viva);
+
+  for (const m of muros) {
+    if (!m.pasado && m.x + m.ancho < jx) { m.pasado = true; puntos += 1; sonidoPaso(); }
+    const dentroX = jx + j.r > m.x && jx - j.r < m.x + m.ancho;
+    if (dentroX && (j.y - j.r < m.arriba || j.y + j.r > m.abajo)) return perder();
+  }
+  if (j.y - j.r < 0 || j.y + j.r > H) return perder();
+  for (const e of estrellas) if (Math.hypot(e.x - jx, e.y - j.y) < j.r + 16) { e.viva = false; puntos += 3; sonidoEstrella(); explotar(e.x, e.y, "#ffcf4a", 14); }
+  $("puntos").textContent = puntos;
+}
+
+function perder() {
+  estado = "fin"; sonidoChoque(); explotar(W * 0.25, jugador.y, "#ff5d73", 40);
+  const nuevo = puntos > record;
+  if (nuevo) { record = puntos; localStorage.setItem("cometa-record", record); $("record").textContent = "Récord " + record; }
+  setTimeout(() => {
+    $("final").textContent = puntos;
+    $("mensaje").textContent = nuevo ? "¡Nuevo récord!" : "Récord: " + record;
+    $("fin").hidden = false;
+  }, 700);
+}
+
+// ---------- Dibujo ----------
+function dibujar(t, dt) {
+  g.fillStyle = "#0b0d1a"; g.fillRect(0, 0, W, H);
+  const avance = estado === "jugando" ? velocidad : 30;
+  for (const s of fondo) {
+    s.x -= (avance * dt * s.z) / W; if (s.x < 0) { s.x += 1; s.y = Math.random(); }
+    g.fillStyle = `rgba(220,215,255,${0.25 + s.z * 0.5})`; g.fillRect(s.x * W, s.y * H, s.z * 2.2, s.z * 2.2);
+  }
+  if (!jugador) return;
+  for (const m of muros) {
+    g.fillStyle = "#2b2f5a";
+    redondo(m.x, -20, m.ancho, m.arriba + 20, 14); redondo(m.x, m.abajo, m.ancho, H - m.abajo + 20, 14);
+    g.fillStyle = "#6f73c9"; g.fillRect(m.x, m.arriba - 6, m.ancho, 6); g.fillRect(m.x, m.abajo, m.ancho, 6);
+  }
+  for (const e of estrellas) estrella(e.x, e.y + Math.sin(t / 300 + e.fase) * 4, 14, "#ffcf4a");
+  const j = jugador;
+  if (estado !== "fin") {
+    j.estela.forEach((p, i) => {
+      const a = 1 - i / j.estela.length, x = p.x - i * velocidad * 0.016;
+      g.fillStyle = `rgba(120,200,255,${a * 0.5})`; g.beginPath(); g.arc(x, p.y, j.r * a, 0, 7); g.fill();
+    });
+    g.fillStyle = "#e9f6ff"; g.beginPath(); g.arc(W * 0.25, j.y, j.r, 0, 7); g.fill();
+    g.fillStyle = "#7cc8ff"; g.beginPath(); g.arc(W * 0.25 + j.r * 0.25, j.y - j.r * 0.25, j.r * 0.45, 0, 7); g.fill();
+  }
+  if (estado === "jugando" && gracia > 0) { g.fillStyle = "#f2f0ff"; g.font = "800 40px system-ui, sans-serif"; g.textAlign = "center"; g.fillText(gracia > 0.6 ? "¿Listo?" : "¡Ya!", W / 2, H * 0.3); }
+  chispas.forEach(c => { c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 300 * dt; c.vida -= dt * 1.4; g.globalAlpha = Math.max(0, c.vida); g.fillStyle = c.color; g.fillRect(c.x, c.y, 4, 4); });
+  g.globalAlpha = 1; chispas = chispas.filter(c => c.vida > 0);
+}
+function redondo(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fill(); }
+function estrella(x, y, r, color) {
+  g.fillStyle = color; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  g.closePath(); g.fill();
+}
+
+function medidor() {
+  const max = Math.max(umbral * 3, 0.1);
+  $("nivel").style.height = Math.min(100, nivelVoz / max * 100) + "%";
+  $("umbral").style.bottom = Math.min(100, umbral / max * 100) + "%";
+}
+
+function bucle(t) {
+  const dt = Math.min(0.05, (t - ultimo) / 1000 || 0); ultimo = t;
+  if (estado === "jugando") actualizar(dt); else leerMic();
+  dibujar(t, dt); medidor();
+  requestAnimationFrame(bucle);
+}
+requestAnimationFrame(bucle);
+
+async function empezar() {
+  $("jugar").disabled = true; $("jugar").textContent = "Escuchando…";
+  await prepararAudio();
+  $("jugar").disabled = false; $("jugar").textContent = "Jugar";
+  $("inicio").hidden = true; $("fin").hidden = true;
+  nuevaPartida();
+}
+$("jugar").onclick = empezar;
+$("otra").onclick = empezar;
+$("menu").onclick = () => { $("fin").hidden = true; $("inicio").hidden = false; estado = "menu"; };
+
+lienzo.addEventListener("pointerdown", () => tocando = true);
+addEventListener("pointerup", () => tocando = false);
+addEventListener("pointercancel", () => tocando = false);
+document.addEventListener("visibilitychange", () => { if (document.hidden && estado === "jugando") perder(); });
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
