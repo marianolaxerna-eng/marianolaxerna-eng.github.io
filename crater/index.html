@@ -3,42 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#a8dcff">
+<meta name="theme-color" content="#2b3468">
+<meta name="color-scheme" content="dark">
 <meta name="description" content="Juego de artillería por turnos contra la máquina, con terreno que se destruye.">
 <title>Cráter</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-  :root { --azul: #3b6cff; --rojo: #ff5a4e; --tinta: #14213d; }
+  :root { --tinta: #f2efe6; --suave: #9da0b8; --oro: #ffd98a; --ola: #5eead4; --fondo: #07080f; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #2f6fd6; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #0c2e3a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
   canvas { position: fixed; touch-action: none; display: block; }
 
   .hud { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; pointer-events: none; font-weight: 800; }
-  .turno { background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .turno { background: rgba(7,8,15,.45); backdrop-filter: blur(6px); border-radius: 999px; padding: 7px 14px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
   .turno i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-  .viento { background: rgba(255,255,255,.85); border-radius: 999px; padding: 7px 12px; font-size: 14px; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .viento { background: rgba(7,8,15,.45); backdrop-filter: blur(6px); border-radius: 999px; padding: 7px 12px; font-size: 14px; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
   .viento svg { width: 22px; height: 14px; }
-  .reloj { background: #fff; border-radius: 999px; min-width: 44px; text-align: center; padding: 7px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .reloj { background: rgba(7,8,15,.45); backdrop-filter: blur(6px); border-radius: 999px; min-width: 44px; text-align: center; padding: 7px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
 
   .controles { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0)); display: flex; gap: 10px; align-items: center; }
-  .controles button { height: 56px; min-width: 56px; border-radius: 18px; background: rgba(255,255,255,.92); font-weight: 800; font-size: 22px; display: grid; place-items: center; touch-action: none; }
-  .controles button:active, .controles button.apretado { background: #fff; transform: scale(.96); }
+  .controles button { height: 56px; min-width: 56px; border-radius: 18px; background: rgba(255,255,255,.1); color: var(--tinta); backdrop-filter: blur(6px); font-weight: 800; font-size: 22px; display: grid; place-items: center; touch-action: none; }
+  .controles button:active, .controles button.apretado { background: rgba(94,234,212,.3); transform: scale(.96); }
   .controles .arma { flex: 1; font-size: 16px; padding: 0 12px; }
   .controles[aria-disabled="true"] { opacity: .4; pointer-events: none; }
-  .pista { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom, 0)); text-align: center; color: #fff; font-weight: 700; font-size: 14px; text-shadow: 0 1px 2px rgba(0,0,0,.35); pointer-events: none; transition: opacity .5s; }
+  .pista { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom, 0)); text-align: center; color: var(--suave); font-weight: 600; font-size: 14px; pointer-events: none; transition: opacity .5s; }
 
-  .tapa { position: fixed; inset: 0; background: rgba(20,33,61,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; color: #fff; }
+  .tapa { position: fixed; inset: 0; background: rgba(7,8,15,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; color: var(--tinta); }
   .tapa h1 { font-size: clamp(48px, 15vw, 72px); font-weight: 900; letter-spacing: -.03em; }
   .tapa h2 { font-size: 40px; font-weight: 900; }
-  .tapa p { font-size: 17px; line-height: 1.45; opacity: .9; max-width: 22em; }
-  .dificultad { display: flex; gap: 6px; background: rgba(255,255,255,.14); padding: 5px; border-radius: 999px; margin-top: 6px; }
-  .dificultad button { padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 16px; color: #fff; }
-  .dificultad button[aria-pressed="true"] { background: #fff; color: var(--tinta); }
-  .jugar { margin-top: 10px; background: #ffd23f; color: var(--tinta); font-weight: 900; font-size: 22px; border-radius: 999px; padding: 18px 48px; }
+  .tapa p { font-size: 17px; line-height: 1.45; color: var(--suave); max-width: 22em; }
+  .dificultad { display: flex; gap: 6px; background: rgba(255,255,255,.08); padding: 5px; border-radius: 999px; margin-top: 6px; }
+  .dificultad button { padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 16px; color: var(--tinta); }
+  .dificultad button[aria-pressed="true"] { background: var(--tinta); color: var(--fondo); }
+  .jugar { margin-top: 10px; background: var(--oro); color: #2a1d00; font-weight: 900; font-size: 22px; border-radius: 999px; padding: 18px 48px; }
 </style>
 </head>
 <body>
@@ -46,7 +47,7 @@
 
 <div class="hud">
   <div class="turno" id="turno"><i id="color"></i><span id="quien">Tu turno</span></div>
-  <div class="viento" id="viento" aria-label="Viento"><svg viewBox="0 0 22 14" id="flecha"><path d="M1 7h16M12 2l6 5-6 5" stroke="#14213d" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="fuerza">0</span></div>
+  <div class="viento" id="viento" aria-label="Viento"><svg viewBox="0 0 22 14" id="flecha"><path d="M1 7h16M12 2l6 5-6 5" stroke="#f2efe6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="fuerza">0</span></div>
   <div class="reloj" id="reloj">30</div>
 </div>
 
@@ -60,7 +61,7 @@
 
 <section class="tapa" id="inicio">
   <h1>Cráter</h1>
-  <p>Tu equipo azul contra el rojo de la máquina. Arrastrá hacia atrás para apuntar y soltá para disparar. Cada explosión se come el terreno. Si caés al agua, perdés ese personaje.</p>
+  <p>Tu equipo turquesa contra el dorado de la máquina. Arrastrá hacia atrás para apuntar y soltá para disparar. Cada explosión se come el terreno. Si caés al agua, perdés ese personaje.</p>
   <div class="dificultad" role="group" aria-label="Dificultad">
     <button data-nivel="facil">Fácil</button><button data-nivel="normal" aria-pressed="true">Normal</button><button data-nivel="dificil">Difícil</button>
   </div>
@@ -76,7 +77,7 @@
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const C = { cielo: "#a8dcff", arena: "#e8c27a", quemado: "#b98a45", pasto: "#5cc05a", agua: "#2f6fd6", agua2: "#5b93ea", equipos: ["#3b6cff", "#ff5a4e"] };
+const C = { cielo1: "#3d4a88", cielo2: "#2b346a", tierra: "#13172e", quemado: "#2e5466", pasto: "#5eead4", agua: "#0c2e3a", agua2: "#1f6b6b", tinta: "#f2efe6", oscuro: "#07080f", equipos: ["#5eead4", "#ffd98a"] };
 const G = 420;   // gravedad, px/s²
 
 // ---------- Mundo ----------
@@ -99,10 +100,10 @@ const solido = (x, y) => { x |= 0; y |= 0; return x >= 0 && x < W && y >= 0 && y
 
 function generarMapa() {
   W = Math.round(Math.min(innerWidth, 520)); H = Math.round(W * Math.max(1.5, Math.min(2.2, innerHeight / innerWidth)));
-  AGUA = H - Math.round(H * 0.12); R = Math.max(8, Math.round(W / 44));
+  AGUA = H - Math.round(H * 0.12); R = Math.max(10, Math.round(W / 36));
   mascara = new Uint8Array(W * H);
   terra = document.createElement("canvas"); terra.width = W; terra.height = H;
-  const t = terra.getContext("2d"); t.fillStyle = C.arena;
+  const t = terra.getContext("2d"); t.fillStyle = C.tierra;
   // Ruido suave hecho con senos de fases al azar.
   const ondas = Array.from({ length: 4 }, (_, i) => ({ f: (i + 1) * (0.8 + Math.random()), a: H * 0.06 / (i + 1), p: Math.random() * 7 }));
   const suelo = x => H * 0.6 + ondas.reduce((s, o) => s + Math.sin(x / W * Math.PI * 2 * o.f + o.p) * o.a, 0);
@@ -117,7 +118,7 @@ function generarMapa() {
     }
   }
   // Pintar la máscara en el lienzo del terreno.
-  const img = t.createImageData(W, H), [r, gg, b] = [232, 194, 122];
+  const img = t.createImageData(W, H), [r, gg, b] = [19, 23, 46];
   for (let i = 0; i < mascara.length; i++) if (mascara[i]) { img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255; }
   t.putImageData(img, 0, 0);
   rehacerPasto();
@@ -238,10 +239,10 @@ function explotar(p) {
 let particulas = [], destellos = [], textos = [];
 function chispas(x, y, r) {
   destellos.push({ x, y, r, vida: 1 });
-  for (let i = 0; i < 26; i++) { const a = Math.random() * 7, v = 60 + Math.random() * 220; particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, vida: 1, color: Math.random() < 0.5 ? C.arena : "#ffb648", t: 3 }); }
+  for (let i = 0; i < 26; i++) { const a = Math.random() * 7, v = 60 + Math.random() * 220; particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, vida: 1, color: Math.random() < 0.5 ? C.pasto : "#ffd98a", t: 3 }); }
 }
-function salpicar(x) { for (let i = 0; i < 14; i++) particulas.push({ x, y: AGUA, vx: (Math.random() - 0.5) * 120, vy: -120 - Math.random() * 160, vida: 1, color: "#d6ecff", t: 3 }); }
-function humo(x, y) { for (let i = 0; i < 12; i++) particulas.push({ x, y, vx: (Math.random() - 0.5) * 50, vy: -30 - Math.random() * 50, vida: 1, color: "#6b7280", t: 6 }); }
+function salpicar(x) { for (let i = 0; i < 14; i++) particulas.push({ x, y: AGUA, vx: (Math.random() - 0.5) * 120, vy: -120 - Math.random() * 160, vida: 1, color: "#9ff3e6", t: 3 }); }
+function humo(x, y) { for (let i = 0; i < 12; i++) particulas.push({ x, y, vx: (Math.random() - 0.5) * 50, vy: -30 - Math.random() * 50, vida: 1, color: "#9da0b8", t: 6 }); }
 
 // ---------- Sonido ----------
 let ac = null;
@@ -386,43 +387,51 @@ function actualizar(dt) {
   textos.forEach(x => { x.y -= 24 * dt; x.vida -= dt * 0.7; }); textos = textos.filter(x => x.vida > 0);
 }
 
+let estrellas = [];
 function dibujar(t) {
-  g.fillStyle = C.cielo; g.fillRect(0, 0, W, H);
-  g.drawImage(pasto, 0, -4); g.drawImage(terra, 0, 0);
+  const cielo = g.createLinearGradient(0, 0, 0, H); cielo.addColorStop(0, C.cielo1); cielo.addColorStop(1, C.cielo2);
+  g.fillStyle = cielo; g.fillRect(0, 0, W, H);
+  if (estrellas.length !== 60) estrellas = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random() * 0.55, r: .6 + Math.random() * 1.1, f: Math.random() * 6 }));
+  for (const e of estrellas) { g.fillStyle = `rgba(255,236,190,${.35 + .3 * Math.sin(t / 900 + e.f)})`; g.beginPath(); g.arc(e.x * W, e.y * H, e.r, 0, 7); g.fill(); }
+  const lx = W * .8, ly = H * .1, lr = W * .06, halo = g.createRadialGradient(lx, ly, lr, lx, ly, lr * 4);
+  halo.addColorStop(0, "rgba(255,217,138,.25)"); halo.addColorStop(1, "rgba(255,217,138,0)");
+  g.fillStyle = halo; g.beginPath(); g.arc(lx, ly, lr * 4, 0, 7); g.fill();
+  g.fillStyle = "#ffe9b8"; g.beginPath(); g.arc(lx, ly, lr, 0, 7); g.fill();
+  g.drawImage(pasto, 0, -3); g.drawImage(terra, 0, 0);
   // Trayectoria corta mientras apunta: ayuda sin regalar el tiro.
   const m = apunte();
   if (m && activo) {
     const v = VMAX() * m.f; let x = activo.x + Math.cos(m.ang) * (R + 5), y = activo.y - R + Math.sin(m.ang) * (R + 5), vx = Math.cos(m.ang) * v, vy = Math.sin(m.ang) * v;
-    g.fillStyle = "rgba(20,33,61,.55)";
+    g.fillStyle = "rgba(242,239,230,.6)";
     for (let i = 0; i < 14; i++) { for (let k = 0; k < 4; k++) { vy += G / 120; x += vx / 120; y += vy / 120; } g.beginPath(); g.arc(x, y, 3 - i * 0.15, 0, 7); g.fill(); }
-    g.fillStyle = "#fff"; g.fillRect(activo.x - 20, activo.y + 6, 40, 6); g.fillStyle = m.f > 0.85 ? C.equipos[1] : "#14213d"; g.fillRect(activo.x - 20, activo.y + 6, 40 * m.f, 6);
+    g.fillStyle = "rgba(7,8,15,.6)"; g.fillRect(activo.x - 20, activo.y + 6, 40, 6); g.fillStyle = m.f > 0.85 ? C.equipos[1] : C.tinta; g.fillRect(activo.x - 20, activo.y + 6, 40 * m.f, 6);
   }
   for (const b of bichos) if (b.vivo) dibujarBicho(b, t);
   for (const p of proyectiles) {
-    g.fillStyle = "#14213d"; g.beginPath(); g.arc(p.x, p.y, p.tipo === "granada" ? 5 : 4, 0, 7); g.fill();
+    g.fillStyle = C.tinta; g.beginPath(); g.arc(p.x, p.y, p.tipo === "granada" ? 5 : 4, 0, 7); g.fill();
     if (p.tipo === "granada") { g.fillStyle = "#fff"; g.font = "800 11px system-ui"; g.textAlign = "center"; g.fillText(Math.ceil(ARMAS.granada.mecha - p.t), p.x, p.y - 9); }
   }
-  for (const d of destellos) { g.fillStyle = `rgba(255,220,120,${d.vida * .8})`; g.beginPath(); g.arc(d.x, d.y, d.r * (1.6 - d.vida * .6), 0, 7); g.fill(); }
+  for (const d of destellos) { g.fillStyle = `rgba(255,217,138,${d.vida * .7})`; g.beginPath(); g.arc(d.x, d.y, d.r * (1.6 - d.vida * .6), 0, 7); g.fill(); }
   for (const p of particulas) { g.globalAlpha = Math.max(0, p.vida); g.fillStyle = p.color; g.fillRect(p.x - p.t / 2, p.y - p.t / 2, p.t, p.t); }
   g.globalAlpha = 1;
   g.fillStyle = C.agua; g.fillRect(0, AGUA, W, H - AGUA);
   g.fillStyle = C.agua2; for (let x = 0; x < W; x += 24) { g.beginPath(); g.arc(x + (t / 60 % 24), AGUA + 2, 9, Math.PI, 0); g.fill(); }
   g.textAlign = "center"; g.font = "800 15px system-ui";
-  for (const x of textos) { g.globalAlpha = Math.max(0, x.vida); g.fillStyle = "#fff"; g.fillText(x.t, x.x + 1, x.y + 1); g.fillStyle = x.color; g.fillText(x.t, x.x, x.y); }
+  for (const x of textos) { g.globalAlpha = Math.max(0, x.vida); g.fillStyle = C.oscuro; g.fillText(x.t, x.x + 1, x.y + 1); g.fillStyle = x.color; g.fillText(x.t, x.x, x.y); }
   g.globalAlpha = 1;
 }
 function dibujarBicho(b, t) {
   const cx = b.x, cy = b.y - R, col = C.equipos[b.equipo];
   g.fillStyle = col; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
   // panza y ojo que mira hacia donde apunta
-  g.fillStyle = "rgba(255,255,255,.25)"; g.beginPath(); g.arc(cx, cy + R * .35, R * .55, 0, Math.PI); g.fill();
+  g.fillStyle = "rgba(255,255,255,.3)"; g.beginPath(); g.arc(cx, cy + R * .35, R * .55, 0, Math.PI); g.fill();
   const ex = cx + Math.cos(b.mira) * R * .4, ey = cy - R * .2 + Math.sin(b.mira) * R * .25;
   g.fillStyle = "#fff"; g.beginPath(); g.arc(ex, ey, R * .42, 0, 7); g.fill();
-  g.fillStyle = "#14213d"; g.beginPath(); g.arc(ex + Math.cos(b.mira) * R * .17, ey + Math.sin(b.mira) * R * .17, R * .2, 0, 7); g.fill();
+  g.fillStyle = C.oscuro; g.beginPath(); g.arc(ex + Math.cos(b.mira) * R * .17, ey + Math.sin(b.mira) * R * .17, R * .2, 0, 7); g.fill();
   // vida
   g.font = "800 11px system-ui"; g.textAlign = "center";
   const txt = String(b.vida), w = g.measureText(txt).width + 10;
-  g.fillStyle = "#fff"; g.beginPath(); g.roundRect ? g.roundRect(cx - w / 2, cy - R - 20, w, 15, 7) : g.rect(cx - w / 2, cy - R - 20, w, 15); g.fill();
+  g.fillStyle = "rgba(7,8,15,.6)"; g.beginPath(); g.roundRect ? g.roundRect(cx - w / 2, cy - R - 20, w, 15, 7) : g.rect(cx - w / 2, cy - R - 20, w, 15); g.fill();
   g.fillStyle = col; g.fillText(txt, cx, cy - R - 9);
   if (b === activo && (estado === "apuntar")) { const y = cy - R - 30 + Math.sin(t / 180) * 3; g.fillStyle = col; g.beginPath(); g.moveTo(cx - 7, y - 8); g.lineTo(cx + 7, y - 8); g.lineTo(cx, y); g.fill(); }
 }
