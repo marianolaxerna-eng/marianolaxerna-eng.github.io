@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080f">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Cuando tengas ganas de entrar a una red social: 90 segundos con una ola y una estrella más en tu cielo.">
+<title>Respiro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --fondo: #07080f; --tinta: #f2efe6; --suave: #9da0b8; --oro: #ffd98a; --ola: #5eead4; --olaosc: #04231f; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--fondo); color: var(--tinta); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .pantalla { position: fixed; inset: 0; touch-action: none; }
+  .capa { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(28px + env(safe-area-inset-top, 0)) 26px calc(26px + env(safe-area-inset-bottom, 0)); pointer-events: none; }
+  .capa button, .capa .tocable { pointer-events: auto; }
+
+  /* Recargar tirando hacia abajo */
+  .tirador { position: absolute; left: 50%; top: calc(8px + env(safe-area-inset-top, 0)); width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: rgba(255,255,255,.08); display: grid; place-items: center; opacity: 0; transform: translateY(-50px); z-index: 3; pointer-events: none; }
+  .tirador svg { width: 22px; height: 22px; stroke: var(--oro); fill: none; stroke-width: 2.4; stroke-linecap: round; }
+  .tirador.gira svg { animation: gira .7s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .mueve { transition: transform .25s ease; }
+
+  /* Cielo */
+  h1 { font-weight: 800; font-size: 34px; letter-spacing: -.02em; }
+  .sub { color: var(--suave); font-size: 17px; margin-top: 6px; }
+  .frase { margin-top: 18px; font-size: 19px; line-height: 1.4; font-weight: 600; color: var(--tinta); min-height: 2.8em; opacity: 0; transition: opacity .4s; }
+  .frase.ver { opacity: 1; }
+  .datos { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .datos div { background: rgba(255,255,255,.06); border-radius: 18px; padding: 14px 16px; color: var(--suave); font-size: 14px; font-weight: 600; }
+  .datos b { display: block; color: var(--tinta); font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .principal { margin-top: 14px; width: 100%; border-radius: 999px; padding: 20px; font-weight: 800; font-size: 20px; background: var(--oro); color: #2a1d00; min-height: 60px; }
+  .principal:active { transform: scale(.98); }
+  .pista { text-align: center; color: var(--suave); font-size: 13px; margin-top: 10px; opacity: .8; }
+
+  /* Ola */
+  .salir { position: absolute; top: calc(18px + env(safe-area-inset-top, 0)); left: 14px; width: 48px; height: 48px; border-radius: 50%; font-size: 26px; color: var(--suave); z-index: 4; }
+  .reloj { margin-top: 36px; text-align: center; font-weight: 800; font-size: 72px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .fase { text-align: center; font-weight: 700; font-size: 24px; color: var(--ola); margin-top: 4px; min-height: 1.3em; }
+  .ayuda { text-align: center; color: var(--suave); font-size: 16px; line-height: 1.4; margin-top: 14px; transition: opacity .6s; }
+  .eco { margin-top: auto; text-align: center; font-weight: 700; font-size: 17px; line-height: 1.4; color: var(--olaosc); min-height: 2.8em; }
+
+  /* Final */
+  #fin .capa { justify-content: center; text-align: center; }
+  #fin h2 { font-weight: 800; font-size: 36px; letter-spacing: -.02em; }
+  #fin p { color: var(--suave); font-size: 18px; margin-top: 10px; line-height: 1.4; }
+  .opciones { display: grid; gap: 12px; margin-top: 34px; }
+  .secundario { width: 100%; border-radius: 999px; padding: 18px; font-weight: 800; font-size: 18px; border: 2px solid rgba(255,255,255,.25); min-height: 58px; }
+  .terciario { margin-top: 6px; color: var(--suave); font-weight: 600; font-size: 16px; padding: 12px; }
+</style>
+</head>
+<body>
+
+<!-- Cielo -->
+<section class="pantalla" id="cielo">
+  <canvas id="lienzoCielo"></canvas>
+  <div class="tirador" id="tiradorCielo"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg></div>
+  <div class="capa mueve" id="capaCielo">
+    <h1>Tu cielo</h1>
+    <p class="sub" id="cuenta"></p>
+    <p class="frase" id="frase"></p>
+    <div class="datos">
+      <div><b id="total">0</b>olas surfeadas</div>
+      <div><b id="hoy">0</b>hoy</div>
+    </div>
+    <button class="principal" id="tengoGanas">Tengo ganas</button>
+    <p class="pista">Tirá hacia abajo para recargar</p>
+  </div>
+</section>
+
+<!-- Ola -->
+<section class="pantalla" id="ola" hidden>
+  <canvas id="lienzoOla"></canvas>
+  <button class="salir" id="salir" aria-label="Salir">×</button>
+  <div class="capa">
+    <div class="reloj" id="reloj">1:30</div>
+    <div class="fase" id="fase">Inhalá…</div>
+    <p class="ayuda" id="ayuda">Tirá hacia abajo mientras inhalás.<br>Soltá cuando exhales.</p>
+    <p class="eco" id="eco"></p>
+  </div>
+</section>
+
+<!-- Final -->
+<section class="pantalla" id="fin" hidden>
+  <canvas id="lienzoFin"></canvas>
+  <div class="capa">
+    <h2>Pasó la ola</h2>
+    <p>¿Cómo están las ganas ahora?</p>
+    <div class="opciones">
+      <button class="principal" id="bajaron">Bajaron</button>
+      <button class="secundario" id="siguen">Siguen, otra ola</button>
+      <button class="terciario" id="igual">Voy a entrar igual</button>
+    </div>
+  </div>
+</section>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DUR = 90, INHALA = 4, CICLO = 10;   // 90 s; 4 s inhalar, 6 s exhalar
+const vibrar = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+// ---------- Datos guardados ----------
+const CLAVE = "respiro-v1";
+let datos = { estrellas: [] };   // { t: ms, x: 0..1, y: 0..1, r: radio, brillo: 0..1 }
+try { datos = JSON.parse(localStorage.getItem(CLAVE)) || datos; } catch (e) {}
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) {} };
+const hoyCuenta = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return datos.estrellas.filter(s => s.t >= d.getTime()).length; };
+
+// ---------- Lienzos ----------
+function preparar(c) {
+  const dpr = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, w, h];
+}
+function fondoNoche(g, w, h) {
+  const gr = g.createRadialGradient(w / 2, 0, 0, w / 2, 0, h * 0.9);
+  gr.addColorStop(0, "#1a1f3d"); gr.addColorStop(1, "#07080f");
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}
+// Polvo de fondo, siempre igual: así el cielo vacío no está vacío.
+const polvo = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; return Array.from({ length: 70 }, () => ({ x: r(), y: r(), a: .08 + r() * .18 })); })();
+
+let nueva = null;   // la estrella que acaba de nacer, para animarla
+function dibujarCielo(t) {
+  const [g, w, h] = preparar($("lienzoCielo"));
+  fondoNoche(g, w, h);
+  for (const p of polvo) { g.fillStyle = `rgba(220,220,255,${p.a})`; g.fillRect(p.x * w, p.y * h, 1.2, 1.2); }
+  // Las estrellas viven en la franja del medio, entre el título y los botones.
+  const arriba = h * 0.24, alto = h * 0.42;
+  datos.estrellas.forEach((s, i) => {
+    let r = s.r, a = s.brillo * (0.75 + 0.25 * Math.sin(t / 900 + i * 1.7));
+    if (nueva && nueva.s === s) { const k = Math.min(1, (t - nueva.t0) / 1800); r = s.r * (1 + 4 * (1 - k)); a = Math.min(1, k * 1.5); if (k >= 1) nueva = null; }
+    const x = s.x * w, y = arriba + s.y * alto;
+    const halo = g.createRadialGradient(x, y, 0, x, y, r * 5);
+    halo.addColorStop(0, `rgba(255,217,138,${.45 * a})`); halo.addColorStop(1, "rgba(255,217,138,0)");
+    g.fillStyle = halo; g.beginPath(); g.arc(x, y, r * 5, 0, 7); g.fill();
+    g.fillStyle = `rgba(255,236,190,${a})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  });
+}
+
+function dibujarOla(t, nivel) {
+  const [g, w, h] = preparar($("lienzoOla"));
+  g.fillStyle = "#0d1117"; g.fillRect(0, 0, w, h);
+  // nivel 0..1: qué tan alta está el agua
+  const base = h * (0.78 - nivel * 0.36);
+  const capa = (alto, amp, vel, fase, color) => {
+    g.fillStyle = color; g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) g.lineTo(x, alto + Math.sin(x / w * Math.PI * 2 + t / vel + fase) * amp);
+    g.lineTo(w, h); g.closePath(); g.fill();
+  };
+  capa(base - 26, 18, 1400, 1.2, "rgba(94,234,212,.22)");
+  capa(base, 22, 1100, 0, "#5eead4");
+}
+
+// ---------- Recargar tirando hacia abajo ----------
+const FRASES = [
+  "Nada nuevo allá afuera. Todo bien acá.",
+  "Lo importante te va a llegar igual.",
+  "¿Qué ibas a buscar? ¿Lo necesitás ahora?",
+  "Tomá agua. En serio.",
+  "Mirá por la ventana: eso también se actualiza.",
+  "Hace un rato que no te estirás.",
+  "El aburrimiento es el comienzo de una idea.",
+  "Mandale un mensaje a alguien que quieras.",
+  "No te perdiste nada que no puedas leer mañana.",
+  "Tres respiraciones lentas y seguís.",
+];
+const MAX_RECARGAS = 5;
+let recargas = 0, ultimaRecarga = 0;
+
+function tirarParaRecargar(zona, mover, tirador, alSoltar, alMover) {
+  let y0 = null, dy = 0;
+  zona.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; y0 = e.clientY; dy = 0; mover && mover.classList.remove("mueve"); tirador.classList.remove("gira"); zona.setPointerCapture(e.pointerId); });
+  zona.addEventListener("pointermove", e => {
+    if (y0 == null) return;
+    const antes = dy;
+    dy = Math.max(0, e.clientY - y0);
+    const tirado = Math.min(1, dy / 140), elastico = 140 * (1 - Math.exp(-dy / 140));   // se estira cada vez menos
+    if (mover) mover.style.transform = `translateY(${elastico * 0.6}px)`;
+    tirador.style.opacity = tirado; tirador.style.transform = `translateY(${elastico * 0.7 - 50 + 50 * tirado}px) rotate(${dy * 2}deg)`;
+    if (antes < 90 && dy >= 90) vibrar(8);
+    alMover && alMover(tirado);
+  });
+  const soltar = () => {
+    if (y0 == null) return;
+    const listo = dy >= 90; y0 = null;
+    if (mover) { mover.classList.add("mueve"); mover.style.transform = ""; }
+    if (listo) { tirador.classList.add("gira"); tirador.style.transform = "translateY(20px)"; setTimeout(() => { tirador.classList.remove("gira"); tirador.style.opacity = 0; tirador.style.transform = "translateY(-50px)"; }, 700); }
+    else { tirador.style.opacity = 0; tirador.style.transform = "translateY(-50px)"; }
+    alSoltar && alSoltar(listo);
+  };
+  zona.addEventListener("pointerup", soltar); zona.addEventListener("pointercancel", soltar);
+}
+
+function mostrarFrase(texto) {
+  const f = $("frase"); f.classList.remove("ver");
+  setTimeout(() => { f.textContent = texto; f.classList.add("ver"); }, 650);
+}
+tirarParaRecargar($("cielo"), $("capaCielo"), $("tiradorCielo"), listo => {
+  if (!listo) return;
+  if (Date.now() - ultimaRecarga > 30 * 60000) recargas = 0;   // después de media hora, hay frases de nuevo
+  ultimaRecarga = Date.now(); recargas++;
+  vibrar(15);
+  if (recargas > MAX_RECARGAS) mostrarFrase("Ya está. No hay nada más para recargar. Y está bien.");
+  else mostrarFrase(FRASES[Math.floor(Math.random() * FRASES.length)]);
+});
+
+// ---------- Pantallas ----------
+function mostrar(id) { document.querySelectorAll(".pantalla").forEach(s => s.hidden = s.id !== id); pantalla = id; }
+let pantalla = "cielo";
+function actualizarCielo() {
+  const n = datos.estrellas.length;
+  $("cuenta").textContent = n === 0 ? "Todavía sin estrellas. La primera ola enciende una." : n === 1 ? "1 estrella encendida" : n + " estrellas encendidas";
+  $("total").textContent = n; $("hoy").textContent = hoyCuenta();
+}
+
+// ---------- Ola ----------
+let ola = null;   // { t0, tirado, pulls }
+const ECOS = ["Así. Lento.", "Las ganas ya están bajando.", "Sin apuro.", "Nada que hacer, solo respirar.", "Muy bien.", "Una más."];
+function empezarOla() {
+  ola = { t0: performance.now(), tirado: 0, sosteniendo: false, pulls: 0 };
+  $("ayuda").style.opacity = 1; $("eco").textContent = "";
+  mostrar("ola"); vibrar(10);
+}
+tirarParaRecargar($("ola"), null, document.createElement("div"), listo => {
+  if (!ola) return;
+  ola.sosteniendo = false;
+  if (listo) { ola.pulls++; vibrar(12); $("eco").textContent = ECOS[(ola.pulls - 1) % ECOS.length]; if (ola.pulls >= 2) $("ayuda").style.opacity = 0; }
+}, tirado => { if (ola) { ola.tirado = tirado; ola.sosteniendo = true; } });
+
+$("tengoGanas").onclick = empezarOla;
+$("salir").onclick = () => { ola = null; mostrar("cielo"); actualizarCielo(); };
+$("siguen").onclick = empezarOla;
+function nacerEstrella(brillo) {
+  const s = { t: Date.now(), x: 0.08 + Math.random() * 0.84, y: Math.random(), r: brillo > .8 ? 2 + Math.random() * 1.6 : 1.4 + Math.random(), brillo };
+  datos.estrellas.push(s); guardar();
+  nueva = { s, t0: performance.now() };
+  mostrar("cielo"); actualizarCielo(); vibrar([10, 60, 20]);
+}
+$("bajaron").onclick = () => { nacerEstrella(1); mostrarFrase("Una estrella más. Las ganas pasaron solas."); };
+// Si entra igual, la pausa también cuenta: una estrella más tenue, sin culpa.
+$("igual").onclick = () => { nacerEstrella(.55); mostrarFrase("Está bien. Entrá con algo concreto para buscar, y salí cuando lo encuentres."); };
+
+// ---------- Bucle ----------
+let nivelOla = 0;
+function bucle(t) {
+  if (pantalla === "cielo" || pantalla === "fin") dibujarCielo(t);
+  if (pantalla === "fin") { const [g, w, h] = preparar($("lienzoFin")); g.drawImage($("lienzoCielo"), 0, 0, w, h); g.fillStyle = "rgba(7,8,15,.55)"; g.fillRect(0, 0, w, h); }
+  if (pantalla === "ola" && ola) {
+    const s = (t - ola.t0) / 1000, resto = Math.max(0, DUR - s), c = s % CICLO, inhala = c < INHALA;
+    // La guía: sube suave al inhalar, baja suave al exhalar.
+    const guia = inhala ? (1 - Math.cos(Math.PI * c / INHALA)) / 2 : (1 + Math.cos(Math.PI * (c - INHALA) / (CICLO - INHALA))) / 2;
+    const meta = ola.sosteniendo ? Math.max(ola.tirado, guia * 0.3) : guia;
+    nivelOla += (meta - nivelOla) * 0.08;
+    const fase = inhala ? "Inhalá…" : "Exhalá…";
+    if ($("fase").textContent !== fase) { $("fase").textContent = fase; vibrar(inhala ? 6 : 0); }
+    const seg = Math.ceil(resto); $("reloj").textContent = Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0");
+    dibujarOla(t, nivelOla);
+    if (resto <= 0) { ola = null; mostrar("fin"); vibrar([15, 80, 15]); }
+  }
+  requestAnimationFrame(bucle);
+}
+
+actualizarCielo();
+if (!datos.estrellas.length) mostrarFrase("Cuando tengas ganas de entrar, tocá el botón de abajo.");
+requestAnimationFrame(bucle);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
