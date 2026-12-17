@@ -1,5 +1,5 @@
 // Guarda el juego para que funcione sin conexión.
-const CACHE = "crater-v2";
+const CACHE = "crater-v3";
 const ARCHIVOS = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
