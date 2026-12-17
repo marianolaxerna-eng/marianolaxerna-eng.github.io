@@ -1,0 +1,17 @@
+{
+  "name": "Cráter",
+  "short_name": "Cráter",
+  "description": "Juego de artillería por turnos contra la máquina, con terreno que se destruye.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#a8dcff",
+  "theme_color": "#a8dcff",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#a8dcff">
+<meta name="description" content="Juego de artillería por turnos contra la máquina, con terreno que se destruye.">
+<title>Cráter</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --azul: #3b6cff; --rojo: #ff5a4e; --tinta: #14213d; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #2f6fd6; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  canvas { position: fixed; touch-action: none; display: block; }
+
+  .hud { position: fixed; top: env(safe-area-inset-top, 0); left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; pointer-events: none; font-weight: 800; }
+  .turno { background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .turno i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .viento { background: rgba(255,255,255,.85); border-radius: 999px; padding: 7px 12px; font-size: 14px; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .viento svg { width: 22px; height: 14px; }
+  .reloj { background: #fff; border-radius: 999px; min-width: 44px; text-align: center; padding: 7px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+
+  .controles { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0)); display: flex; gap: 10px; align-items: center; }
+  .controles button { height: 56px; min-width: 56px; border-radius: 18px; background: rgba(255,255,255,.92); font-weight: 800; font-size: 22px; display: grid; place-items: center; touch-action: none; }
+  .controles button:active, .controles button.apretado { background: #fff; transform: scale(.96); }
+  .controles .arma { flex: 1; font-size: 16px; padding: 0 12px; }
+  .controles[aria-disabled="true"] { opacity: .4; pointer-events: none; }
+  .pista { position: fixed; left: 0; right: 0; bottom: calc(84px + env(safe-area-inset-bottom, 0)); text-align: center; color: #fff; font-weight: 700; font-size: 14px; text-shadow: 0 1px 2px rgba(0,0,0,.35); pointer-events: none; transition: opacity .5s; }
+
+  .tapa { position: fixed; inset: 0; background: rgba(20,33,61,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center; color: #fff; }
+  .tapa h1 { font-size: clamp(48px, 15vw, 72px); font-weight: 900; letter-spacing: -.03em; }
+  .tapa h2 { font-size: 40px; font-weight: 900; }
+  .tapa p { font-size: 17px; line-height: 1.45; opacity: .9; max-width: 22em; }
+  .dificultad { display: flex; gap: 6px; background: rgba(255,255,255,.14); padding: 5px; border-radius: 999px; margin-top: 6px; }
+  .dificultad button { padding: 10px 16px; border-radius: 999px; font-weight: 700; font-size: 16px; color: #fff; }
+  .dificultad button[aria-pressed="true"] { background: #fff; color: var(--tinta); }
+  .jugar { margin-top: 10px; background: #ffd23f; color: var(--tinta); font-weight: 900; font-size: 22px; border-radius: 999px; padding: 18px 48px; }
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+
+<div class="hud">
+  <div class="turno" id="turno"><i id="color"></i><span id="quien">Tu turno</span></div>
+  <div class="viento" id="viento" aria-label="Viento"><svg viewBox="0 0 22 14" id="flecha"><path d="M1 7h16M12 2l6 5-6 5" stroke="#14213d" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="fuerza">0</span></div>
+  <div class="reloj" id="reloj">30</div>
+</div>
+
+<p class="pista" id="pista">Arrastrá hacia atrás para apuntar y soltá para disparar</p>
+<div class="controles" id="controles">
+  <button id="izq" aria-label="Caminar a la izquierda">◀</button>
+  <button id="der" aria-label="Caminar a la derecha">▶</button>
+  <button id="saltar" aria-label="Saltar">⤒</button>
+  <button class="arma" id="arma">Bazuca</button>
+</div>
+
+<section class="tapa" id="inicio">
+  <h1>Cráter</h1>
+  <p>Tu equipo azul contra el rojo de la máquina. Arrastrá hacia atrás para apuntar y soltá para disparar. Cada explosión se come el terreno. Si caés al agua, perdés ese personaje.</p>
+  <div class="dificultad" role="group" aria-label="Dificultad">
+    <button data-nivel="facil">Fácil</button><button data-nivel="normal" aria-pressed="true">Normal</button><button data-nivel="dificil">Difícil</button>
+  </div>
+  <button class="jugar" id="jugar">Jugar</button>
+</section>
+
+<section class="tapa" id="fin" hidden>
+  <h2 id="resultado">¡Ganaste!</h2>
+  <p id="detalle"></p>
+  <button class="jugar" id="otra">Jugar de nuevo</button>
+</section>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const C = { cielo: "#a8dcff", arena: "#e8c27a", quemado: "#b98a45", pasto: "#5cc05a", agua: "#2f6fd6", agua2: "#5b93ea", equipos: ["#3b6cff", "#ff5a4e"] };
+const G = 420;   // gravedad, px/s²
+
+// ---------- Mundo ----------
+let W, H, AGUA, R;            // tamaño del mundo, nivel del agua, radio de un personaje
+let mascara, terra, pasto;    // 1 = terreno; dibujo del terreno; su borde de pasto
+const lienzo = $("lienzo"), g = lienzo.getContext("2d");
+let escala = 1, ox = 0, oy = 0;
+
+function ajustarPantalla() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  escala = Math.min(innerWidth / W, innerHeight / H);
+  const cw = W * escala, ch = H * escala; ox = (innerWidth - cw) / 2; oy = (innerHeight - ch) / 2;
+  Object.assign(lienzo.style, { left: ox + "px", top: oy + "px", width: cw + "px", height: ch + "px" });
+  lienzo.width = Math.round(cw * dpr); lienzo.height = Math.round(ch * dpr);
+  g.setTransform(dpr * escala, 0, 0, dpr * escala, 0, 0);
+}
+addEventListener("resize", () => W && ajustarPantalla());
+
+const solido = (x, y) => { x |= 0; y |= 0; return x >= 0 && x < W && y >= 0 && y < H && mascara[y * W + x] === 1; };
+
+function generarMapa() {
+  W = Math.round(Math.min(innerWidth, 520)); H = Math.round(W * Math.max(1.5, Math.min(2.2, innerHeight / innerWidth)));
+  AGUA = H - Math.round(H * 0.12); R = Math.max(8, Math.round(W / 44));
+  mascara = new Uint8Array(W * H);
+  terra = document.createElement("canvas"); terra.width = W; terra.height = H;
+  const t = terra.getContext("2d"); t.fillStyle = C.arena;
+  // Ruido suave hecho con senos de fases al azar.
+  const ondas = Array.from({ length: 4 }, (_, i) => ({ f: (i + 1) * (0.8 + Math.random()), a: H * 0.06 / (i + 1), p: Math.random() * 7 }));
+  const suelo = x => H * 0.6 + ondas.reduce((s, o) => s + Math.sin(x / W * Math.PI * 2 * o.f + o.p) * o.a, 0);
+  for (let x = 0; x < W; x++) { const y0 = Math.min(AGUA - 30, Math.max(H * 0.42, suelo(x))) | 0; for (let y = y0; y < H; y++) mascara[y * W + x] = 1; }
+  // 2 o 3 islas flotantes en la mitad de arriba: el juego vertical.
+  const islas = 2 + (Math.random() < 0.5 ? 1 : 0);
+  for (let i = 0; i < islas; i++) {
+    const cx = W * (0.18 + 0.64 * (i + Math.random() * 0.6) / islas), cy = H * (0.2 + Math.random() * 0.17), rx = W * (0.12 + Math.random() * 0.07), ry = rx * 0.45;
+    for (let y = Math.max(0, cy - ry * 1.4 | 0); y < Math.min(H, cy + ry * 1.4); y++) for (let x = Math.max(0, cx - rx * 1.3 | 0); x < Math.min(W, cx + rx * 1.3); x++) {
+      const dx = (x - cx) / rx, dy = (y - cy) / ry, borde = 1 + Math.sin(x * 0.15 + i) * 0.08;
+      if (dy < 0 ? dx * dx + dy * dy * 4 < borde : dx * dx + dy * dy < borde) mascara[y * W + x] = 1;   // de arriba más plana
+    }
+  }
+  // Pintar la máscara en el lienzo del terreno.
+  const img = t.createImageData(W, H), [r, gg, b] = [232, 194, 122];
+  for (let i = 0; i < mascara.length; i++) if (mascara[i]) { img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255; }
+  t.putImageData(img, 0, 0);
+  rehacerPasto();
+}
+// El pasto: el terreno pintado de verde, que se ve 4 px por encima de cada superficie.
+function rehacerPasto() {
+  if (!pasto) { pasto = document.createElement("canvas"); }
+  pasto.width = W; pasto.height = H;
+  const p = pasto.getContext("2d"); p.drawImage(terra, 0, 0); p.globalCompositeOperation = "source-in"; p.fillStyle = C.pasto; p.fillRect(0, 0, W, H);
+}
+
+function cavar(x, y, r) {
+  const t = terra.getContext("2d");
+  t.globalCompositeOperation = "source-atop"; t.fillStyle = C.quemado; t.beginPath(); t.arc(x, y, r + 5, 0, 7); t.fill();
+  t.globalCompositeOperation = "destination-out"; t.beginPath(); t.arc(x, y, r, 0, 7); t.fill();
+  t.globalCompositeOperation = "source-over";
+  for (let yy = Math.max(0, y - r | 0); yy <= Math.min(H - 1, y + r); yy++) for (let xx = Math.max(0, x - r | 0); xx <= Math.min(W - 1, x + r); xx++)
+    if ((xx - x) ** 2 + (yy - y) ** 2 <= r * r) mascara[yy * W + xx] = 0;
+  rehacerPasto();
+}
+
+// ---------- Personajes ----------
+let bichos = [], turnoEquipo = 0, activo = null, indices = [0, 0];
+function crearBichos() {
+  bichos = [];
+  const lugares = [0.1, 0.3, 0.7, 0.9].map(f => f + (Math.random() - 0.5) * 0.08);
+  // Mezclados para que no queden siempre del mismo lado.
+  const equipos = Math.random() < 0.5 ? [0, 1, 0, 1] : [0, 1, 1, 0];
+  lugares.forEach((f, i) => {
+    const x = Math.round(W * f); let y = 0; while (y < H && !solido(x, y)) y++;
+    bichos.push({ x, y: y - 1, vx: 0, vy: 0, suelo: true, vida: 100, vivo: true, equipo: equipos[i], mira: equipos[i] === 0 ? -0.6 : Math.PI + 0.6, nombre: "" });
+  });
+}
+const vivos = e => bichos.filter(b => b.vivo && b.equipo === e);
+
+function moverBicho(b, dt) {
+  if (!b.vivo) return;
+  if (b.suelo && !solido(b.x, b.y + 1)) b.suelo = false;
+  if (!b.suelo) {
+    b.vy += G * dt;
+    const pasos = Math.ceil(Math.max(Math.abs(b.vx), Math.abs(b.vy)) * dt) + 1;
+    for (let i = 0; i < pasos; i++) {
+      const nx = b.x + b.vx * dt / pasos, ny = b.y + b.vy * dt / pasos;
+      if (solido(nx, b.y - R)) b.vx *= -0.3; else b.x = nx;   // pared
+      if (b.vy < 0 && solido(b.x, ny - 2 * R)) b.vy = 0;       // techo
+      else if (b.vy > 0 && solido(b.x, ny + 1)) {
+        if (b.vy > 380) daniar(b, Math.round((b.vy - 380) / 9));
+        b.vy = 0; b.vx = 0; b.suelo = true; break;
+      } else b.y = ny;
+    }
+    b.x = Math.max(R, Math.min(W - R, b.x));
+  }
+  let n = 0; while (solido(b.x, b.y) && n++ < 30) b.y--;     // si quedó enterrado, sale para arriba
+  if (b.y > AGUA) { b.vivo = false; b.vida = 0; salpicar(b.x); sonido("agua"); }
+}
+function caminar(b, dir, dt) {
+  if (!b.suelo) return;
+  const nx = b.x + dir * 42 * dt; if (nx < R || nx > W - R) return;
+  let ny = b.y, sube = 0;
+  while (solido(nx, ny) && sube < 7) { ny--; sube++; }
+  if (solido(nx, ny) || solido(nx, ny - 2 * R)) return;     // muy empinado
+  b.x = nx; b.y = ny; b.mira = dir > 0 ? (Math.cos(b.mira) > 0 ? b.mira : Math.PI - b.mira) : (Math.cos(b.mira) < 0 ? b.mira : Math.PI - b.mira);
+}
+function daniar(b, d) { if (!b.vivo || d <= 0) return; b.vida = Math.max(0, b.vida - d); textos.push({ x: b.x, y: b.y - 2 * R - 14, t: "-" + d, vida: 1, color: C.equipos[b.equipo] }); if (b.vida === 0) { b.vivo = false; humo(b.x, b.y - R); } }
+
+// ---------- Armas y proyectiles ----------
+const ARMAS = { bazuca: { radio: 30, danio: 48, viento: true }, granada: { radio: 36, danio: 55, viento: false, mecha: 3 } };
+let arma = "bazuca", proyectiles = [], viento = 0;
+const VMAX = () => Math.sqrt(G * W) * 1.55;
+
+function disparar(b, ang, fuerza, tipo) {
+  const v = VMAX() * fuerza, cx = b.x, cy = b.y - R;
+  proyectiles.push({ x: cx + Math.cos(ang) * (R + 5), y: cy + Math.sin(ang) * (R + 5), vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, tipo, t: 0, dueño: b });
+  sonido("tiro");
+}
+function moverProyectil(p, dt) {
+  const A = ARMAS[p.tipo], pasos = 4, h = dt / pasos;
+  for (let i = 0; i < pasos; i++) {
+    p.t += h;
+    if (A.viento) p.vx += viento * 70 * h;
+    p.vy += G * h;
+    const px = p.x, py = p.y; p.x += p.vx * h; p.y += p.vy * h;
+    const golpe = bichos.find(b => b.vivo && (b !== p.dueño || p.t > 0.25) && Math.hypot(b.x - p.x, b.y - R - p.y) < R + 3);
+    if (p.tipo === "bazuca" && (golpe || solido(p.x, p.y))) return explotar(p);
+    if (p.tipo === "granada") {
+      if (solido(p.x, p.y)) { rebotar(p, px, py); sonido("toc"); }
+      else if (golpe) { p.vx *= -0.3; p.vy *= -0.3; p.x = px; p.y = py; }
+      if (p.t >= A.mecha) return explotar(p);
+    }
+    if (p.x < -60 || p.x > W + 60 || p.y > AGUA) { p.muerto = true; if (p.y > AGUA) salpicar(p.x); return; }
+  }
+}
+function rebotar(p, px, py) {
+  let nx = 0, ny = 0;
+  for (let a = 0; a < 16; a++) { const an = a / 16 * Math.PI * 2, x = p.x + Math.cos(an) * 5, y = p.y + Math.sin(an) * 5; if (solido(x, y)) { nx -= Math.cos(an); ny -= Math.sin(an); } }
+  const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+  const d = p.vx * nx + p.vy * ny;
+  p.vx = (p.vx - 2 * d * nx) * 0.45; p.vy = (p.vy - 2 * d * ny) * 0.45;
+  p.x = px; p.y = py;
+}
+function explotar(p) {
+  p.muerto = true;
+  const A = ARMAS[p.tipo], r = A.radio * W / 400;
+  cavar(p.x, p.y, r);
+  const alcance = r * 1.8;
+  for (const b of bichos) {
+    if (!b.vivo) continue;
+    const dx = b.x - p.x, dy = b.y - R - p.y, d = Math.hypot(dx, dy);
+    if (d > alcance) continue;
+    const k = 1 - d / alcance;
+    daniar(b, Math.round(A.danio * k));
+    const l = d || 1; b.vx += dx / l * 280 * k; b.vy += dy / l * 280 * k - 140 * k; b.suelo = false;
+  }
+  chispas(p.x, p.y, r); sonido("bum");
+}
+
+// ---------- Efectos ----------
+let particulas = [], destellos = [], textos = [];
+function chispas(x, y, r) {
+  destellos.push({ x, y, r, vida: 1 });
+  for (let i = 0; i < 26; i++) { const a = Math.random() * 7, v = 60 + Math.random() * 220; particulas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, vida: 1, color: Math.random() < 0.5 ? C.arena : "#ffb648", t: 3 }); }
+}
+function salpicar(x) { for (let i = 0; i < 14; i++) particulas.push({ x, y: AGUA, vx: (Math.random() - 0.5) * 120, vy: -120 - Math.random() * 160, vida: 1, color: "#d6ecff", t: 3 }); }
+function humo(x, y) { for (let i = 0; i < 12; i++) particulas.push({ x, y, vx: (Math.random() - 0.5) * 50, vy: -30 - Math.random() * 50, vida: 1, color: "#6b7280", t: 6 }); }
+
+// ---------- Sonido ----------
+let ac = null;
+function sonido(tipo) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const t = ac.currentTime, v = ac.createGain(); v.connect(ac.destination);
+    if (tipo === "bum") {
+      const n = ac.sampleRate * 0.6, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2.5;
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900;
+      s.buffer = buf; s.connect(f); f.connect(v); v.gain.value = 0.7; s.start(t); return;
+    }
+    const o = ac.createOscillator(); o.connect(v);
+    const [f1, f2, dur, vol, tipoO] = { tiro: [300, 90, .25, .25, "triangle"], toc: [500, 300, .06, .12, "square"], agua: [700, 150, .4, .2, "sine"] }[tipo];
+    o.type = tipoO; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur); o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+
+// ---------- Turnos ----------
+const TURNO = 30;
+let estado = "inicio", reloj = TURNO, espera = 0, mirando = null, dir = 0, nivel = "normal", plan = null;
+
+function empezar() {
+  generarMapa(); ajustarPantalla(); crearBichos();
+  proyectiles = []; particulas = []; destellos = []; textos = [];
+  turnoEquipo = Math.random() < 0.5 ? 0 : 1; indices = [0, 0];
+  $("inicio").hidden = true; $("fin").hidden = true;
+  siguienteTurno(true);
+}
+function siguienteTurno(primero) {
+  if (!primero) turnoEquipo = 1 - turnoEquipo;
+  const equipo = vivos(turnoEquipo);
+  activo = equipo[indices[turnoEquipo]++ % equipo.length];
+  viento = Math.round((Math.random() * 2 - 1) * 10) / 10;
+  reloj = TURNO; estado = "apuntar"; mirando = null; plan = null; dir = 0;
+  const mio = turnoEquipo === 0;
+  $("quien").textContent = mio ? "Tu turno" : "Máquina";
+  $("color").style.background = C.equipos[turnoEquipo];
+  $("controles").setAttribute("aria-disabled", !mio);
+  $("fuerza").textContent = Math.abs(viento * 10).toFixed(0);
+  $("flecha").style.transform = viento < 0 ? "scaleX(-1)" : "";
+  $("flecha").style.opacity = viento === 0 ? .25 : 1;
+  if (!mio) pensar();
+}
+function terminarTurno() { estado = "esperar"; espera = 0; mirando = null; dir = 0; }
+function quietos() { return !proyectiles.length && bichos.every(b => !b.vivo || (b.suelo && !b.vx && !b.vy)); }
+function revisarFin() {
+  const a = vivos(0).length, b = vivos(1).length;
+  if (a && b) return false;
+  estado = "fin";
+  $("resultado").textContent = !a && !b ? "Empate" : a ? "¡Ganaste!" : "Ganó la máquina";
+  $("detalle").textContent = a ? "Te quedaron " + a + (a === 1 ? " personaje." : " personajes.") : "La próxima sale.";
+  setTimeout(() => $("fin").hidden = false, 900);
+  return true;
+}
+
+// ---------- La máquina ----------
+function simular(x, y, ang, fuerza, tipo, dueño) {
+  const A = ARMAS[tipo], v = VMAX() * fuerza, h = 1 / 90;
+  let px = x + Math.cos(ang) * (R + 5), py = y + Math.sin(ang) * (R + 5), vx = Math.cos(ang) * v, vy = Math.sin(ang) * v;
+  for (let t = 0; t < 6; t += h) {
+    if (A.viento) vx += viento * 70 * h;
+    vy += G * h; px += vx * h; py += vy * h;
+    if (solido(px, py)) return { x: px, y: py };
+    for (const b of bichos) if (b.vivo && (b !== dueño || t > 0.25) && Math.hypot(b.x - px, b.y - R - py) < R + 3) return { x: px, y: py };
+    if (px < -60 || px > W + 60 || py > AGUA) return null;
+  }
+  return null;
+}
+function pensar() {
+  const yo = activo, rivales = vivos(0), mios = vivos(1);
+  const error = { facil: 2.4, normal: 1, dificil: 0.35 }[nivel];
+  let mejor = null;
+  for (let a = 0; a < 360; a += 3) for (let f = 0.25; f <= 1.001; f += 0.05) {
+    const ang = a * Math.PI / 180, imp = simular(yo.x, yo.y - R, ang, f, "bazuca", yo);
+    if (!imp) continue;
+    let costo = Math.min(...rivales.map(r => Math.hypot(r.x - imp.x, r.y - R - imp.y)));
+    if (mios.some(m => Math.hypot(m.x - imp.x, m.y - R - imp.y) < 60)) costo += 1000;   // no pegarse a sí misma
+    if (!mejor || costo < mejor.costo) mejor = { ang, f, costo };
+  }
+  if (!mejor) mejor = { ang: Math.atan2(rivales[0].y - yo.y, rivales[0].x - yo.x) - 0.6, f: 0.7 };
+  plan = { ang: mejor.ang + (Math.random() - 0.5) * 0.09 * error, f: Math.min(1, mejor.f * (1 + (Math.random() - 0.5) * 0.07 * error)), t: 0 };
+}
+
+// ---------- Entrada del jugador ----------
+const aMundo = e => ({ x: (e.clientX - ox) / escala, y: (e.clientY - oy) / escala });
+lienzo.addEventListener("pointerdown", e => {
+  if (estado !== "apuntar" || turnoEquipo !== 0) return;
+  mirando = { desde: aMundo(e), hasta: aMundo(e) }; lienzo.setPointerCapture(e.pointerId);
+});
+lienzo.addEventListener("pointermove", e => { if (mirando) { mirando.hasta = aMundo(e); const m = apunte(); if (m) activo.mira = m.ang; } });
+lienzo.addEventListener("pointerup", () => {
+  if (!mirando) return;
+  const m = apunte(); mirando = null;
+  if (m && m.f > 0.08 && estado === "apuntar") { disparar(activo, m.ang, m.f, arma); estado = "volando"; $("pista").style.opacity = 0; }
+});
+// Como una gomera: se tira para atrás y sale para adelante.
+function apunte() {
+  if (!mirando) return null;
+  const dx = mirando.desde.x - mirando.hasta.x, dy = mirando.desde.y - mirando.hasta.y, l = Math.hypot(dx, dy);
+  if (l < 4) return null;
+  return { ang: Math.atan2(dy, dx), f: Math.min(1, l / (W * 0.38)) };
+}
+function botonMantener(id, alApretar, alSoltar) {
+  const b = $(id);
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.classList.add("apretado"); alApretar(); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => { b.classList.remove("apretado"); alSoltar && alSoltar(); }));
+}
+botonMantener("izq", () => dir = -1, () => dir = 0);
+botonMantener("der", () => dir = 1, () => dir = 0);
+botonMantener("saltar", () => { if (estado === "apuntar" && activo.suelo && turnoEquipo === 0) { activo.vy = -230; activo.vx = Math.cos(activo.mira) > 0 ? 70 : -70; activo.suelo = false; } });
+$("arma").onclick = () => { arma = arma === "bazuca" ? "granada" : "bazuca"; $("arma").textContent = arma === "bazuca" ? "Bazuca" : "Granada"; };
+document.querySelectorAll("[data-nivel]").forEach(b => b.onclick = () => { nivel = b.dataset.nivel; document.querySelectorAll("[data-nivel]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+$("jugar").onclick = empezar; $("otra").onclick = empezar;
+
+// ---------- Bucle ----------
+let antes = 0;
+function bucle(t) {
+  const dt = Math.min(0.033, (t - antes) / 1000 || 0); antes = t;
+  if (W && estado !== "inicio") actualizar(dt);
+  if (W) dibujar(t);
+  requestAnimationFrame(bucle);
+}
+function actualizar(dt) {
+  if (estado === "apuntar") {
+    reloj -= dt; $("reloj").textContent = Math.max(0, Math.ceil(reloj));
+    if (turnoEquipo === 0 && dir) caminar(activo, dir, dt);
+    if (turnoEquipo === 1 && plan) {
+      plan.t += dt; activo.mira += (plan.ang - activo.mira) * 0.08;
+      if (plan.t > 1.4) { activo.mira = plan.ang; disparar(activo, plan.ang, plan.f, "bazuca"); estado = "volando"; plan = null; }
+    }
+    if (reloj <= 0 || !activo.vivo) terminarTurno();
+  }
+  bichos.forEach(b => moverBicho(b, dt));
+  proyectiles.forEach(p => moverProyectil(p, dt)); proyectiles = proyectiles.filter(p => !p.muerto);
+  if (estado === "volando" && !proyectiles.length) terminarTurno();
+  if (estado === "esperar") { espera += dt; if (espera > 0.8 && quietos() && !revisarFin()) siguienteTurno(); }
+  particulas.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.vida -= dt * 1.3; }); particulas = particulas.filter(p => p.vida > 0);
+  destellos.forEach(d => d.vida -= dt * 3); destellos = destellos.filter(d => d.vida > 0);
+  textos.forEach(x => { x.y -= 24 * dt; x.vida -= dt * 0.7; }); textos = textos.filter(x => x.vida > 0);
+}
+
+function dibujar(t) {
+  g.fillStyle = C.cielo; g.fillRect(0, 0, W, H);
+  g.drawImage(pasto, 0, -4); g.drawImage(terra, 0, 0);
+  // Trayectoria corta mientras apunta: ayuda sin regalar el tiro.
+  const m = apunte();
+  if (m && activo) {
+    const v = VMAX() * m.f; let x = activo.x + Math.cos(m.ang) * (R + 5), y = activo.y - R + Math.sin(m.ang) * (R + 5), vx = Math.cos(m.ang) * v, vy = Math.sin(m.ang) * v;
+    g.fillStyle = "rgba(20,33,61,.55)";
+    for (let i = 0; i < 14; i++) { for (let k = 0; k < 4; k++) { vy += G / 120; x += vx / 120; y += vy / 120; } g.beginPath(); g.arc(x, y, 3 - i * 0.15, 0, 7); g.fill(); }
+    g.fillStyle = "#fff"; g.fillRect(activo.x - 20, activo.y + 6, 40, 6); g.fillStyle = m.f > 0.85 ? C.equipos[1] : "#14213d"; g.fillRect(activo.x - 20, activo.y + 6, 40 * m.f, 6);
+  }
+  for (const b of bichos) if (b.vivo) dibujarBicho(b, t);
+  for (const p of proyectiles) {
+    g.fillStyle = "#14213d"; g.beginPath(); g.arc(p.x, p.y, p.tipo === "granada" ? 5 : 4, 0, 7); g.fill();
+    if (p.tipo === "granada") { g.fillStyle = "#fff"; g.font = "800 11px system-ui"; g.textAlign = "center"; g.fillText(Math.ceil(ARMAS.granada.mecha - p.t), p.x, p.y - 9); }
+  }
+  for (const d of destellos) { g.fillStyle = `rgba(255,220,120,${d.vida * .8})`; g.beginPath(); g.arc(d.x, d.y, d.r * (1.6 - d.vida * .6), 0, 7); g.fill(); }
+  for (const p of particulas) { g.globalAlpha = Math.max(0, p.vida); g.fillStyle = p.color; g.fillRect(p.x - p.t / 2, p.y - p.t / 2, p.t, p.t); }
+  g.globalAlpha = 1;
+  g.fillStyle = C.agua; g.fillRect(0, AGUA, W, H - AGUA);
+  g.fillStyle = C.agua2; for (let x = 0; x < W; x += 24) { g.beginPath(); g.arc(x + (t / 60 % 24), AGUA + 2, 9, Math.PI, 0); g.fill(); }
+  g.textAlign = "center"; g.font = "800 15px system-ui";
+  for (const x of textos) { g.globalAlpha = Math.max(0, x.vida); g.fillStyle = "#fff"; g.fillText(x.t, x.x + 1, x.y + 1); g.fillStyle = x.color; g.fillText(x.t, x.x, x.y); }
+  g.globalAlpha = 1;
+}
+function dibujarBicho(b, t) {
+  const cx = b.x, cy = b.y - R, col = C.equipos[b.equipo];
+  g.fillStyle = col; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  // panza y ojo que mira hacia donde apunta
+  g.fillStyle = "rgba(255,255,255,.25)"; g.beginPath(); g.arc(cx, cy + R * .35, R * .55, 0, Math.PI); g.fill();
+  const ex = cx + Math.cos(b.mira) * R * .4, ey = cy - R * .2 + Math.sin(b.mira) * R * .25;
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(ex, ey, R * .42, 0, 7); g.fill();
+  g.fillStyle = "#14213d"; g.beginPath(); g.arc(ex + Math.cos(b.mira) * R * .17, ey + Math.sin(b.mira) * R * .17, R * .2, 0, 7); g.fill();
+  // vida
+  g.font = "800 11px system-ui"; g.textAlign = "center";
+  const txt = String(b.vida), w = g.measureText(txt).width + 10;
+  g.fillStyle = "#fff"; g.beginPath(); g.roundRect ? g.roundRect(cx - w / 2, cy - R - 20, w, 15, 7) : g.rect(cx - w / 2, cy - R - 20, w, 15); g.fill();
+  g.fillStyle = col; g.fillText(txt, cx, cy - R - 9);
+  if (b === activo && (estado === "apuntar")) { const y = cy - R - 30 + Math.sin(t / 180) * 3; g.fillStyle = col; g.beginPath(); g.moveTo(cx - 7, y - 8); g.lineTo(cx + 7, y - 8); g.lineTo(cx, y); g.fill(); }
+}
+
+requestAnimationFrame(bucle);
+// Un mapa de fondo detrás de la portada.
+generarMapa(); ajustarPantalla(); crearBichos();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
