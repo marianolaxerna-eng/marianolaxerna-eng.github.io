@@ -23,6 +23,9 @@
   .turno i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
   .viento { background: rgba(7,8,15,.45); backdrop-filter: blur(6px); border-radius: 999px; padding: 7px 12px; font-size: 14px; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
   .viento svg { width: 22px; height: 14px; }
+  .derecha { display: flex; gap: 8px; align-items: center; }
+  .mudo { pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; background: rgba(7,8,15,.45); backdrop-filter: blur(6px); display: grid; place-items: center; }
+  .mudo svg { width: 20px; height: 20px; fill: none; stroke: #f2efe6; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .reloj { background: rgba(7,8,15,.45); backdrop-filter: blur(6px); border-radius: 999px; min-width: 44px; text-align: center; padding: 7px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
 
   .controles { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0)); display: flex; gap: 10px; align-items: center; }
@@ -48,7 +51,10 @@
 <div class="hud">
   <div class="turno" id="turno"><i id="color"></i><span id="quien">Tu turno</span></div>
   <div class="viento" id="viento" aria-label="Viento"><svg viewBox="0 0 22 14" id="flecha"><path d="M1 7h16M12 2l6 5-6 5" stroke="#f2efe6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="fuerza">0</span></div>
-  <div class="reloj" id="reloj">30</div>
+  <div class="derecha">
+    <div class="reloj" id="reloj">30</div>
+    <button class="mudo" id="mudo" aria-label="Activar sonido"></button>
+  </div>
 </div>
 
 <p class="pista" id="pista">Arrastrá hacia atrás para apuntar y soltá para disparar</p>
@@ -246,7 +252,18 @@ function humo(x, y) { for (let i = 0; i < 12; i++) particulas.push({ x, y, vx: (
 
 // ---------- Sonido ----------
 let ac = null;
+// Arranca en silencio; la elección queda guardada.
+let mudo = localStorage.getItem("crater-sonido") !== "si";
+const ICONO_MUDO = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+const ICONO_SONIDO = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>';
+function pintarMudo() {
+  $("mudo").innerHTML = mudo ? ICONO_MUDO : ICONO_SONIDO;
+  $("mudo").setAttribute("aria-label", mudo ? "Activar sonido" : "Silenciar");
+}
+$("mudo").onclick = () => { mudo = !mudo; try { localStorage.setItem("crater-sonido", mudo ? "no" : "si"); } catch (e) {} pintarMudo(); if (!mudo) sonido("toc"); };
+pintarMudo();
 function sonido(tipo) {
+  if (mudo) return;
   try {
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     const t = ac.currentTime, v = ac.createGain(); v.connect(ac.destination);
