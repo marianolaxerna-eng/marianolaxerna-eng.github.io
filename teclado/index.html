@@ -24,11 +24,13 @@
   .tecla.on { transition: background-color .04s, box-shadow .04s; background: var(--c); box-shadow: inset 0 -4px 0 rgba(0,0,0,.15); }
   .tecla span { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-weight: 700; font-size: clamp(14px, 3.2vmin, 26px); color: rgba(0,0,0,.28); pointer-events: none; }
   .negra span { color: rgba(255,255,255,.3); font-size: clamp(11px, 2.4vmin, 18px); }
+  #mudo { position: absolute; right: 14px; top: 14px; z-index: 3; width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(17,17,19,.12); display: grid; place-items: center; opacity: .6; }
+  #mudo svg { width: 20px; height: 20px; fill: none; stroke: #111113; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .tecla.on span { color: rgba(255,255,255,.85); }
 </style>
 </head>
 <body>
-<div id="teclado"></div>
+<div id="teclado"><button id="mudo" aria-label="Activar sonido"></button></div>
 <script>
 // Paleta "rainbow" (10 colores) estirada a 12, una por semitono.
 const PALETA = ["#DD033D","#E03459","#E8654A","#F0963B","#FDC600","#9CB81B","#66934F","#2F6D83","#1951A3","#312783"];
@@ -58,6 +60,17 @@ for (let i = 0; i < 12; i++) {
   else { el.style.left = `calc(6px + (100% - 12px) * ${blanca / 7} + 2px)`; el.style.width = "calc((100% - 12px) / 7 - 4px)"; blanca++; }
   teclado.appendChild(el); teclas.push(el);
 }
+
+// Arranca en silencio; el parlantito de la esquina lo activa y queda guardado.
+let mudo = localStorage.getItem("teclado-sonido") !== "si";
+const bMudo = document.getElementById("mudo");
+function pintarMudo() {
+  bMudo.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/>' + (mudo ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>') + '</svg>';
+  bMudo.setAttribute("aria-label", mudo ? "Activar sonido" : "Silenciar");
+}
+bMudo.addEventListener("pointerdown", e => e.stopPropagation());
+bMudo.addEventListener("click", () => { mudo = !mudo; try { localStorage.setItem("teclado-sonido", mudo ? "no" : "si"); } catch (e) {} pintarMudo(); });
+pintarMudo();
 
 // Sonido: un tono tipo piano, que se apaga solo o al soltar.
 let ac = null;
@@ -92,7 +105,7 @@ function soltarSonido(s) {
 const dedos = new Map(); // pointerId -> nota
 const cuenta = new Array(12).fill(0);
 function prender(n) {
-  if (cuenta[n]++ === 0) { teclas[n].classList.add("on"); sonando.set(n, tocar(n)); if (navigator.vibrate) navigator.vibrate(8); }
+  if (cuenta[n]++ === 0) { teclas[n].classList.add("on"); if (!mudo) sonando.set(n, tocar(n)); if (navigator.vibrate) navigator.vibrate(8); }
 }
 function apagar(n) {
   if (--cuenta[n] === 0) { teclas[n].classList.remove("on"); const s = sonando.get(n); if (s) soltarSonido(s); sonando.delete(n); }
