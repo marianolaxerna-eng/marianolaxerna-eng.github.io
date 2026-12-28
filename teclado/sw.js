@@ -1,10 +1,10 @@
 // Guarda el teclado para que funcione sin conexión.
-const CACHE = "teclado-v4";
+const CACHE = "teclado-v5";
 const ARCHIVOS = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("teclado-") && k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
 });
 // Red primero (para recibir cambios), caché si no hay conexión.

@@ -145,7 +145,13 @@ const MAPA = "awsedftgyhuj";
 addEventListener("keydown", e => { const n = MAPA.indexOf(e.key.toLowerCase()); if (n >= 0 && !e.repeat) prender(n); });
 addEventListener("keyup", e => { const n = MAPA.indexOf(e.key.toLowerCase()); if (n >= 0 && cuenta[n] > 0) apagar(n); });
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+// Si llega una versión nueva, se recarga sola una vez para mostrarla.
+if ("serviceWorker" in navigator) {
+  const habia = !!navigator.serviceWorker.controller;
+  let recargado = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (habia && !recargado) { recargado = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update());
+}
 </script>
 </body>
 </html>
