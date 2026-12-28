@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Teclado</title>
-<meta name="theme-color" content="#111113">
+<meta name="theme-color" content="#7b4fe0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,19 +12,20 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
   * { box-sizing: border-box; margin: 0; }
-  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #111113; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #7b4fe0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
   /* El teclado ocupa toda la pantalla; en vertical se gira para seguir llenándola. */
-  #teclado { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; padding: 6px; background: #111113; }
+  #teclado { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; background: #7b4fe0; }
+  #teclado::before { content: ""; position: absolute; inset: 12px; background: #111113; border-radius: 12px; }
   @media (orientation: portrait) {
     #teclado { width: 100vh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
   }
   .tecla { position: absolute; transition: background-color 1.2s ease-out, box-shadow 1.2s ease-out; }
-  .blanca { top: 6px; bottom: 6px; background: #e6e6e8; border-radius: 0 0 10px 10px; box-shadow: inset 0 -10px 0 rgba(0,0,0,.08); }
-  .negra { top: 6px; height: 60%; background: #2a2a2d; border-radius: 0 0 8px 8px; z-index: 2; box-shadow: inset 0 -12px 0 rgba(255,255,255,.07), 0 4px 8px rgba(0,0,0,.45); }
+  .blanca { top: 18px; bottom: 18px; background: #e6e6e8; border-radius: 0 0 10px 10px; box-shadow: inset 0 -10px 0 rgba(0,0,0,.08); }
+  .negra { top: 18px; height: 60%; background: #2a2a2d; border-radius: 0 0 8px 8px; z-index: 2; box-shadow: inset 0 -12px 0 rgba(255,255,255,.07), 0 4px 8px rgba(0,0,0,.45); }
   .tecla.on { transition: background-color .04s, box-shadow .04s; background: var(--c); box-shadow: inset 0 -4px 0 rgba(0,0,0,.15); }
   .tecla span { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-weight: 700; font-size: clamp(14px, 3.2vmin, 26px); color: rgba(0,0,0,.28); pointer-events: none; }
   .negra span { color: rgba(255,255,255,.3); font-size: clamp(11px, 2.4vmin, 18px); }
-  #mudo { position: absolute; right: 14px; top: 14px; z-index: 3; width: 48px; height: 48px; border: 0; border-radius: 50%; background: #111113; box-shadow: 0 2px 8px rgba(0,0,0,.35); display: grid; place-items: center; }
+  #mudo { position: absolute; right: 28px; top: 28px; z-index: 3; width: 48px; height: 48px; border: 0; border-radius: 50%; background: #111113; box-shadow: 0 2px 8px rgba(0,0,0,.35); display: grid; place-items: center; }
   #mudo svg { width: 24px; height: 24px; fill: none; stroke: #f2f2f4; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .tecla.on span { color: rgba(255,255,255,.85); }
 </style>
@@ -56,8 +57,8 @@ for (let i = 0; i < 12; i++) {
   el.dataset.n = i;
   el.style.setProperty("--c", COLORES[i]);
   el.innerHTML = "<span>" + NOTAS[i] + "</span>";
-  if (negra) { el.style.left = `calc(6px + (100% - 12px) * ${blanca / 7} - (100% - 12px) * 0.045)`; el.style.width = "calc((100% - 12px) * 0.09)"; }
-  else { el.style.left = `calc(6px + (100% - 12px) * ${blanca / 7} + 2px)`; el.style.width = "calc((100% - 12px) / 7 - 4px)"; blanca++; }
+  if (negra) { el.style.left = `calc(18px + (100% - 36px) * ${blanca / 7} - (100% - 36px) * 0.045)`; el.style.width = "calc((100% - 36px) * 0.09)"; }
+  else { el.style.left = `calc(18px + (100% - 36px) * ${blanca / 7} + 2px)`; el.style.width = "calc((100% - 36px) / 7 - 4px)"; blanca++; }
   teclado.appendChild(el); teclas.push(el);
 }
 
