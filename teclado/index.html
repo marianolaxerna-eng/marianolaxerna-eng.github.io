@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Teclado</title>
+<meta name="theme-color" content="#111113">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #111113; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  /* El teclado ocupa toda la pantalla; en vertical se gira para seguir llenándola. */
+  #teclado { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; padding: 6px; background: #111113; }
+  @media (orientation: portrait) {
+    #teclado { width: 100vh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
+  }
+  .tecla { position: absolute; transition: background-color 1.2s ease-out, box-shadow 1.2s ease-out; }
+  .blanca { top: 6px; bottom: 6px; background: #e6e6e8; border-radius: 0 0 10px 10px; box-shadow: inset 0 -10px 0 rgba(0,0,0,.08); }
+  .negra { top: 6px; height: 60%; background: #2a2a2d; border-radius: 0 0 8px 8px; z-index: 2; box-shadow: inset 0 -12px 0 rgba(255,255,255,.07), 0 4px 8px rgba(0,0,0,.45); }
+  .tecla.on { transition: background-color .04s, box-shadow .04s; background: var(--c); box-shadow: inset 0 -4px 0 rgba(0,0,0,.15); }
+  .tecla span { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-weight: 700; font-size: clamp(14px, 3.2vmin, 26px); color: rgba(0,0,0,.28); pointer-events: none; }
+  .negra span { color: rgba(255,255,255,.3); font-size: clamp(11px, 2.4vmin, 18px); }
+  .tecla.on span { color: rgba(255,255,255,.85); }
+</style>
+</head>
+<body>
+<div id="teclado"></div>
+<script>
+// Paleta "rainbow" (10 colores) estirada a 12, una por semitono.
+const PALETA = ["#DD033D","#E03459","#E8654A","#F0963B","#FDC600","#9CB81B","#66934F","#2F6D83","#1951A3","#312783"];
+function mezcla(a, b, t) {
+  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
+  const c = [16, 8, 0].map(s => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t));
+  return "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+}
+const COLORES = Array.from({ length: 12 }, (_, i) => {
+  const p = i * (PALETA.length - 1) / 11, k = Math.floor(p);
+  return k >= PALETA.length - 1 ? PALETA[k] : mezcla(PALETA[k], PALETA[k + 1], p - k);
+});
+
+const NOTAS = ["Do","Do#","Re","Re#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
+const NEGRAS = new Set([1, 3, 6, 8, 10]);
+const teclado = document.getElementById("teclado");
+const teclas = [];
+let blanca = 0;
+for (let i = 0; i < 12; i++) {
+  const el = document.createElement("div");
+  const negra = NEGRAS.has(i);
+  el.className = "tecla " + (negra ? "negra" : "blanca");
+  el.dataset.n = i;
+  el.style.setProperty("--c", COLORES[i]);
+  el.innerHTML = "<span>" + NOTAS[i] + "</span>";
+  if (negra) { el.style.left = `calc(6px + (100% - 12px) * ${blanca / 7} - (100% - 12px) * 0.045)`; el.style.width = "calc((100% - 12px) * 0.09)"; }
+  else { el.style.left = `calc(6px + (100% - 12px) * ${blanca / 7} + 2px)`; el.style.width = "calc((100% - 12px) / 7 - 4px)"; blanca++; }
+  teclado.appendChild(el); teclas.push(el);
+}
+
+// Sonido: un tono tipo piano, que se apaga solo o al soltar.
+let ac = null;
+const sonando = new Map();
+function tocar(n) {
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state === "suspended") ac.resume();
+  const f = 261.63 * Math.pow(2, n / 12), t = ac.currentTime;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.35, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.12, t + 0.4);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + 3);
+  g.connect(ac.destination);
+  const osc = [[1, "triangle", 1], [2, "sine", 0.35], [3, "sine", 0.12]].map(([m, tipo, v]) => {
+    const o = ac.createOscillator(), gv = ac.createGain();
+    o.type = tipo; o.frequency.value = f * m; gv.gain.value = v;
+    o.connect(gv).connect(g); o.start(t); o.stop(t + 3.1);
+    return o;
+  });
+  return { g, osc };
+}
+function soltarSonido(s) {
+  const t = ac.currentTime;
+  s.g.gain.cancelScheduledValues(t);
+  s.g.gain.setValueAtTime(Math.max(s.g.gain.value, 0.0008), t);
+  s.g.gain.exponentialRampToValueAtTime(0.0008, t + 0.25);
+  s.osc.forEach(o => o.stop(t + 0.3));
+}
+
+// Varios dedos a la vez, y deslizar para pasar de tecla en tecla.
+const dedos = new Map(); // pointerId -> nota
+const cuenta = new Array(12).fill(0);
+function prender(n) {
+  if (cuenta[n]++ === 0) { teclas[n].classList.add("on"); sonando.set(n, tocar(n)); if (navigator.vibrate) navigator.vibrate(8); }
+}
+function apagar(n) {
+  if (--cuenta[n] === 0) { teclas[n].classList.remove("on"); const s = sonando.get(n); if (s) soltarSonido(s); sonando.delete(n); }
+}
+function notaEn(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const t = el && el.closest(".tecla");
+  return t ? +t.dataset.n : null;
+}
+teclado.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  teclado.setPointerCapture(e.pointerId);
+  const n = notaEn(e.clientX, e.clientY);
+  dedos.set(e.pointerId, n);
+  if (n !== null) prender(n);
+});
+teclado.addEventListener("pointermove", e => {
+  if (!dedos.has(e.pointerId)) return;
+  const antes = dedos.get(e.pointerId), n = notaEn(e.clientX, e.clientY);
+  if (n === antes) return;
+  if (antes !== null) apagar(antes);
+  if (n !== null) prender(n);
+  dedos.set(e.pointerId, n);
+});
+function fin(e) {
+  if (!dedos.has(e.pointerId)) return;
+  const n = dedos.get(e.pointerId);
+  dedos.delete(e.pointerId);
+  if (n !== null) apagar(n);
+}
+["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => teclado.addEventListener(ev, fin));
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+// Teclado de computadora: A W S E D F T G Y H U J
+const MAPA = "awsedftgyhuj";
+addEventListener("keydown", e => { const n = MAPA.indexOf(e.key.toLowerCase()); if (n >= 0 && !e.repeat) prender(n); });
+addEventListener("keyup", e => { const n = MAPA.indexOf(e.key.toLowerCase()); if (n >= 0 && cuenta[n] > 0) apagar(n); });
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
